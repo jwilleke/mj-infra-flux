@@ -102,12 +102,14 @@ Bootstrap policies, written by that script, not by a manifest:
 | Snapshot CronJob | Kubernetes auth, role `raft-snapshot` | read `sys/storage/raft/snapshot` |
 | One agent | AppRole, token TTL 1h | read one logical path |
 
-The ESO policy is broad on purpose until the first migration. No
-`ExternalSecret` exists yet. When one is added, narrow the role to that
-app and set `deletionPolicy: Retain` on the ExternalSecret. Copying a
-value into OpenBao is not rotation. Do not put the Flux bootstrap token
-in OpenBao. Do not rotate TeslaMate's `encryption-key` as part of a copy:
-existing Tesla data would become unreadable.
+The ESO policy is still broad: it can read `kv/data/apps/*` and
+`kv/data/ngdpbase/*`. Cluster ExternalSecrets (cert-manager, cloudflared,
+database, demo-yourphr, esphome-builder, geohazardwatch, maps, monitoring,
+owntracks, teslamate, unifi-mcp, yourphr, ngdpbase-demo) sync from `kv/apps/<app>/*`.
+Keep `deletionPolicy: Retain` on those objects. Copying a value into
+OpenBao is not rotation. Do not put the Flux bootstrap token in OpenBao.
+Do not rotate TeslaMate's `encryption-key` as part of a copy: existing
+Tesla data would become unreadable.
 
 ## One-time init on deby
 
@@ -249,9 +251,8 @@ The data is unrecoverable. Start a fresh OpenBao (new key file, new init) and re
 
 ## Secret inventory
 
-Name, source, and how to re-issue. Never the value. Empty until a later
-change loads something. Add a row in the same commit that puts the value
-in OpenBao.
+Name, source, and how to re-issue. Never the value. Add a row in the same
+commit that puts the value in OpenBao.
 
 | Name | Source | How to re-issue |
 | --- | --- | --- |
@@ -270,6 +271,37 @@ in OpenBao.
 | `kv/apps/monitoring/alertmanager-secrets` (`resend_api_key`) | copied from the live Secret | re-issue at the source, then `bao kv put`, then restart alertmanager |
 | `kv/apps/esphome-builder/esphome-builder-auth` (`username`, `password`) | ESPHome dashboard login | `bao kv put`, then restart the esphome-builder deployment |
 | `kv/apps/unifi-mcp/unifi-mcp` (`username`, `password`, `api-key`, `mcp-auth-token`) | UniFi local admin + API key (UniFi console); token is self-generated | `bao kv patch`, then restart the unifi-mcp deployment |
+| `kv/apps/monitoring/netalertx-api-token` (`token`) | NetAlertX API token (NetAlertX settings on deby) | re-issue in NetAlertX, `bao kv put`, then restart the prometheus statefulset (subPath mount, no live update) |
+| `kv/apps/monitoring/homeassistant-api-token` (`token`) | Home Assistant long-lived access token (HA profile, Security tab) | create a new token in HA, `bao kv put`, then restart the prometheus statefulset, then delete the old token in HA |
+| `kv/apps/ngdpbase-demo/ngdpbase-demo-secrets` (`admin-password`, `session-secret`) | self-generated (`openssl rand -base64`) | `bao kv put`, then restart the ngdpbase-demo deployment |
+| `kv/apps/ngdpbase-demo/ngdpbase-demo-resend` (`api-key`, `from`) | Resend send-only API key and a sender on a Resend-verified domain | re-issue in Resend, `bao kv put`, then restart the ngdpbase-demo deployment |
+
+### Moving a hand-made Secret into OpenBao (cutover order)
+
+Used for the four Secrets moved under mj-infra-flux#257. The ExternalSecret
+uses `creationPolicy: Owner`. If a Secret of that name already exists and has
+no owner, External Secrets Operator adopts it (adds an `ownerReference`) and
+overwrites its data from OpenBao. Nothing is deleted or recreated, so pods keep
+running. If a Secret of that name is owned by something else, ESO refuses and
+reports an error instead.
+
+1. Copy the live value into OpenBao without printing it. Example for one key
+   (run where both `kubectl` and `bao` are logged in; keys must be named
+   exactly as in the table above):
+   `kubectl -n <ns> get secret <name> -o jsonpath='{.data.<key>}' | base64 -d | bao kv put kv/apps/<ns>/<name> <key>=-`
+   For a Secret with several keys, use `bao kv put` once with all `key=value`
+   pairs (a second `put` replaces the first, use `bao kv patch` to add keys).
+2. Check names only: `bao kv get -format=json kv/apps/<ns>/<name> | jq '.data.data | keys'`.
+3. Merge the PR. Flux applies the ExternalSecret.
+4. Check `kubectl -n <ns> get externalsecret <name>` shows `SecretSynced` / `True`,
+   and the Secret now has an `ownerReference` to the ExternalSecret.
+5. Check the consumer is healthy (Prometheus targets `netalertx` and
+   `homeassistant` up; ngdpbase-demo pod running).
+
+If OpenBao has no value yet, the ExternalSecret shows an error and the old
+Secret is left untouched, so the order above is safe to get wrong in the
+cautious direction. The risky direction is a wrong or extra-whitespace value:
+ESO would overwrite the working Secret with it at the first sync.
 
 ## Snapshots
 
@@ -292,8 +324,10 @@ sweeps.
 
 ## Turn OpenBao off
 
-Apps do not read OpenBao. No ExternalSecret is installed. SOPS still
-feeds startup secrets. To stop the store:
+Apps do not talk to OpenBao directly. They keep the last Kubernetes Secret
+that External Secrets Operator synced. SOPS still feeds startup secrets
+(Authentik, the age key). Suspending OpenBao (or ESO) stops those
+refreshes; it does not immediately break running apps.
 
 ```bash
 flux suspend kustomization openbao
@@ -394,7 +428,7 @@ Unseal and recovery keys: see [docs/secrets.md](https://github.com/jwilleke/home
 
 - NAS (Tank) mounted at `/mnt/tank/jims` when the pod starts (unseal key)
 - Authentik for human login
-- Used by: cert-manager, cloudflared, database, demo-yourphr, geohazardwatch, maps, monitoring, owntracks, teslamate, yourphr
+- Used by: cert-manager, cloudflared, database, demo-yourphr, esphome-builder, geohazardwatch, maps, monitoring, ngdpbase-demo, owntracks, teslamate, unifi-mcp, yourphr
 
 ### Recovery
 
@@ -431,6 +465,13 @@ ls -t /mnt/tank/jims/data/systems/deby/openbao/snapshots | head -3
 
 ### Known gaps
 
-- `nas-backup-rsync.sh` on deby does __not__ exclude the openbao folder, so the unseal and recovery keys are copied onto deby's own `nas-backup` pool (checked 2026-11-23). The script is in `jwilleke/homelab` at `hosts/deby/bin/nas-backup-rsync.sh`; add the exclude there and reinstall.
-- Some Secrets are still made by hand and are not in OpenBao: `monitoring/netalertx-api-token`, `monitoring/homeassistant-api-token`, `ngdpbase-demo/ngdpbase-demo-secrets`, `ngdpbase-demo/ngdpbase-demo-resend`. A rebuild loses them.
+- The repo copy of `jwilleke/homelab` `hosts/deby/bin/nas-backup-rsync.sh`
+  excludes `/data/systems/deby/openbao/`. The live host script lost that
+  exclude on the 2026-11-23 reinstall, so the unseal key, recovery key and
+  raft snapshots were copied onto deby's `nas-backup` pool at
+  `/nas-backup/tank_nas-to-deby/jims/data/systems/deby/openbao/` (still
+  present 2026-11-28). After that homelab change is installed, delete the
+  leaked folder by hand (`rsync --delete` will not). The ZFS snapshot
+  `nas-backup@pre-patch-20261116` also contains it.
+- No hand-made Secrets are left: the four that were (`monitoring/netalertx-api-token`, `monitoring/homeassistant-api-token`, `ngdpbase-demo/ngdpbase-demo-secrets`, `ngdpbase-demo/ngdpbase-demo-resend`) now come from OpenBao (mj-infra-flux#257). Authentik and Flux's own bootstrap Secrets are still SOPS.
 - If the NAS is down when OpenBao starts, it stays sealed and every ExternalSecret stops refreshing.
