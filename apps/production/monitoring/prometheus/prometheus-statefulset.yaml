@@ -56,14 +56,17 @@ spec:
               mountPath: /etc/prometheus
             - name: prometheus-storage-volume
               mountPath: /prometheus
-            # NetAlertX Bearer token (deby#27) — out-of-band secret
+            # NetAlertX Bearer token (deby#27) — Secret synced from OpenBao (mj-infra-flux#257)
             # Cannot mount inside /etc/prometheus (ConfigMap mountpoint).
             - name: netalertx-token-volume
               mountPath: /etc/prometheus-secrets/netalertx-token
               subPath: token
               readOnly: true
-            # Home Assistant long-lived access token (mjs-ha#72) — out-of-band
-            # secret, same pattern as NetAlertX above.
+            # Home Assistant long-lived access token (mjs-ha#72); Secret synced
+            # from OpenBao (mj-infra-flux#257), same pattern as NetAlertX above.
+            # subPath mounts never see Secret updates: after changing either
+            # token in OpenBao, run
+            #   kubectl -n monitoring rollout restart statefulset/prometheus
             - name: homeassistant-token-volume
               mountPath: /etc/prometheus-secrets/homeassistant-token
               subPath: token

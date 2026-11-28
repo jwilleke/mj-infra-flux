@@ -1,10 +1,9 @@
 resources:
   - ./authorize-prometheus-to-k8s.yaml
-  # netalertx-api-token Secret applied out-of-band via kubectl (not in git)
-  # kubectl create secret generic netalertx-api-token -n monitoring --from-literal=token=<API_TOKEN>
-  # homeassistant-api-token Secret likewise out-of-band (mjs-ha#72). Value is a
-  # Home Assistant long-lived access token from the HA UI (profile > Security).
-  # kubectl create secret generic homeassistant-api-token -n monitoring --from-file=token=/dev/stdin
+  # netalertx-api-token and homeassistant-api-token come from OpenBao via
+  # ExternalSecret (mj-infra-flux#257). Values: kv/apps/monitoring/<name>, key token.
+  - ./netalertx-api-token-externalsecret.yaml
+  - ./homeassistant-api-token-externalsecret.yaml
   - ./prometheus-statefulset.yaml
   - ./prometheus-service.yaml
   - ./prometheus-pdb.yaml

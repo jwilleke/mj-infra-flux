@@ -171,7 +171,7 @@ kept in git (`jwilleke/mjs-ha`). deby only forwards HTTPS traffic to it.
 | --- | --- |
 | OIDC client id and secret | HA `/config/secrets.yaml` keys `authentik_client_id`, `authentik_client_secret` |
 | Other HA secrets | HA `/config/secrets.yaml` (not in git) |
-| HA token for Prometheus | Secret `monitoring/homeassistant-api-token`, key `token` (made by hand) |
+| HA token for Prometheus | OpenBao `apps/monitoring/homeassistant-api-token` → Secret `monitoring/homeassistant-api-token`, key `token` |
 | NAS backup login | Stored in HA's mount config (`nas_backups`). Unknown — to fill in which NAS user |
 
 ### Dependencies
