@@ -13,6 +13,9 @@ resources:
   - ./configmap.yaml
   - ./deployment.yaml
   - ./service.yaml
+  # Secrets come from OpenBao (mj-infra-flux#257): kv/apps/ngdpbase-demo/<name>
+  - ./ngdpbase-demo-secrets-externalsecret.yaml
+  - ./ngdpbase-demo-resend-externalsecret.yaml
 
 labels:
   - pairs:
