@@ -24,6 +24,8 @@ The Flux pieces live one directory over, in [`../image-automation/geohazardwatch
 - 3 The `ImageUpdateAutomation` rewrites the `# {"$imagepolicy": "flux-system:geohazardwatch-ngdpbase"}`-marked `image:` line in `deployment.yaml` and commits to `master` as `fluxcdbot`.
 - 4 Flux reconciles → the pod restarts on the new core; the installed add-on stays at its locked version.
 
+This automation is exempt from the weekly maintenance window (Jim, 2026-12-04): it stays unsuspended and picks up every new ngdpbase release in range, rather than waiting for Saturday 22:00 ET. The window jobs skip it because it is labelled `maintenance.nerdsbythehour.com/window-exempt=true`, and the manifest declares `spec.suspend: false`.
+
 Major bumps are NOT auto-deployed — the `ImagePolicy` range must be widened by hand.
 
 ## Data refresh

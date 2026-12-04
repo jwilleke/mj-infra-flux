@@ -34,7 +34,14 @@ kind: ImageUpdateAutomation
 metadata:
   name: geohazardwatch-ngdpbase
   namespace: flux-system
+  labels:
+    # Exempt from the weekly window jobs. Jim, 2026-12-04: this site may
+    # pick up every ngdpbase release immediately.
+    maintenance.nerdsbythehour.com/window-exempt: "true"
 spec:
+  # Declared in Git so Flux keeps this unsuspended; the window jobs skip
+  # it because of the label above.
+  suspend: false
   interval: 10m
   sourceRef:
     kind: GitRepository
