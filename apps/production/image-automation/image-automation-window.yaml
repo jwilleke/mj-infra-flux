@@ -17,10 +17,17 @@
 # 30 minutes, so a missed Sunday 02:00 job cannot leave automations pushing
 # all week, and a newly added automation is suspended on the next guard run.
 #
-# The bootstrap Job suspends every automation as soon as this file is first
-# applied. Do not delete that Job: Flux would recreate it and it would run
-# again (harmless outside the window; unwelcome inside it). If the Job spec
-# must change, rename the Job (for example -v2) so Kubernetes accepts it.
+# Automations labelled maintenance.nerdsbythehour.com/window-exempt=true
+# are left alone (GeoHazardWatch, which may pick up every ngdpbase release).
+# Those manifests declare spec.suspend: false so Flux keeps them unsuspended.
+# Other ImageUpdateAutomation manifests still omit spec.suspend so the
+# window jobs can hot-patch them.
+#
+# The bootstrap Job suspends every non-exempt automation as soon as this
+# file is first applied. Do not delete that Job: Flux would recreate it and
+# it would run again (harmless outside the window; unwelcome inside it). If
+# the Job spec must change, rename the Job (for example -v2) so Kubernetes
+# accepts it.
 #
 # The container image must include /bin/sh. rancher/kubectl:v1.30.3 does
 # not (it is distroless), which is why the original bootstrap Job and the
@@ -119,8 +126,13 @@ data:
       kubectl annotate configmap "$CM" -n "$NS" --overwrite --field-manager=image-automation-window "${ANN}=${DESIRED}"
     fi
 
+    EXEMPT_LABEL=maintenance.nerdsbythehour.com/window-exempt
+    for res in $(kubectl get imageupdateautomation -n "$NS" -l "${EXEMPT_LABEL}=true" -o name); do
+      echo "skip $res (window-exempt)"
+    done
+
     count=0
-    for res in $(kubectl get imageupdateautomation -n "$NS" -o name); do
+    for res in $(kubectl get imageupdateautomation -n "$NS" -l "${EXEMPT_LABEL}!=true" -o name); do
       kubectl patch "$res" -n "$NS" --type merge --field-manager=image-automation-window -p "{\"spec\":{\"suspend\":${VALUE}}}"
       count=$((count + 1))
     done
