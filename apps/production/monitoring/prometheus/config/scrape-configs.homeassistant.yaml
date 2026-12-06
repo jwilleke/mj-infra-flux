@@ -5,7 +5,7 @@ scrape_configs:
   # Token is a Home Assistant long-lived access token, sourced from the
   # homeassistant-api-token secret, mounted at
   # /etc/prometheus-secrets/homeassistant-token (see prometheus-statefulset.yaml).
-  # Applied out-of-band via kubectl, same as netalertx-api-token.
+  # Synced from OpenBao by an ExternalSecret (mj-infra-flux#257), same as netalertx-api-token.
   #
   # 60s, not the 15s global default: Home Assistant runs on a Raspberry Pi 4 and
   # the payload is ~825 KB / ~6100 series even with the domain filter already

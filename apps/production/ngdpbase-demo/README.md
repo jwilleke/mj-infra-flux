@@ -55,32 +55,24 @@ That is the intended trade — config belongs in this repo, not in a volume that
 
 ## Secrets
 
-> __Not in git.__ Unlike `demo-yourphr` and `geohazardwatch`, this app ships __no SOPS-encrypted secret file__. Both Secrets below were created by hand with `kubectl` and exist only in the cluster.
+> __Values are in OpenBao, not in git.__ Both Secrets are Kubernetes Secrets filled by two ExternalSecrets (`ngdpbase-demo-secrets-externalsecret.yaml`, `ngdpbase-demo-resend-externalsecret.yaml`) from OpenBao at `kv/apps/ngdpbase-demo/<secret-name>` (mj-infra-flux#257). They used to be made by hand with `kubectl`. Same Secret names and keys, so the Deployment is unchanged.
 >
-> They survive pod restarts, image bumps and node reboots — ordinary Kubernetes state. They do __not__ survive deleting the namespace or rebuilding the cluster, and `flux bootstrap` alone will not restore them: the pod fails to start until they are recreated by hand.
->
-> That is a deliberate trade for a disposable demo — recovery is the two commands below — but it means this app is __not__ self-contained in git the way its neighbours are. If that stops being acceptable, encrypt them into `resend-smtp.sops.yaml` and `secrets.sops.yaml` here and list both in `kustomization.yaml`, matching `../demo-yourphr/sandbox-credentials.sops.yaml`.
+> They survive pod restarts, image bumps and node reboots. After deleting the namespace or rebuilding the cluster, Flux recreates them from OpenBao on its own (OpenBao must be unsealed).
 
-Two, both distinct from every other instance. Create them __before__ this app first reconciles: `ngdpbase-demo-resend` and the `admin-password` key are deliberately not `optional`, so the pod will not start without them.
+Two Secrets, both distinct from every other instance. Their values must exist in OpenBao __before__ this app first reconciles on a fresh cluster: `ngdpbase-demo-resend` and the `admin-password` key are deliberately not `optional`, so the pod will not start without them.
 
-- `ngdpbase-demo-resend` — `api-key` (Resend send-only API key) and `from` (a sender on a Resend-verified domain). Consumed by the `$NGDPBASE_SMTP_PASS` / `$NGDPBASE_MAIL_FROM` env-refs in `configmap.yaml`. __Not optional__: an unset ref throws at startup naming the key, which is what we want — magic link is the only way in, so silently having no mail would leave the demo unauthenticatable with nothing in the logs explaining why.
-- `ngdpbase-demo-secrets` — `admin-password` (required, see above) and `session-secret` (optional).
+- `ngdpbase-demo-resend` — OpenBao `kv/apps/ngdpbase-demo/ngdpbase-demo-resend`, keys `api-key` (Resend send-only API key) and `from` (a sender on a Resend-verified domain). Consumed by the `$NGDPBASE_SMTP_PASS` / `$NGDPBASE_MAIL_FROM` env-refs in `configmap.yaml`. __Not optional__: an unset ref throws at startup naming the key, which is what we want — magic link is the only way in, so silently having no mail would leave the demo unauthenticatable with nothing in the logs explaining why.
+- `ngdpbase-demo-secrets` — OpenBao `kv/apps/ngdpbase-demo/ngdpbase-demo-secrets`, keys `admin-password` (required, see above) and `session-secret` (optional in the Deployment, but synced from OpenBao like the other key, so set it).
+
+Set or change a value in OpenBao (names only shown here; use the OpenBao UI at stuff.nerdsbythehour.com or `bao kv put`), then restart the pod, because the values are read as environment variables at start:
 
 ```bash
-kubectl -n ngdpbase-demo create secret generic ngdpbase-demo-resend \
-  --from-literal=api-key='re_...' \
-  --from-literal=from='ngdpbase demo <demo@nerdsbythehour.com>'
-
-kubectl -n ngdpbase-demo create secret generic ngdpbase-demo-secrets \
-  --from-literal=admin-password="$(openssl rand -base64 24)" \
-  --from-literal=session-secret="$(openssl rand -base64 32)"
+bao kv put kv/apps/ngdpbase-demo/ngdpbase-demo-resend api-key=<resend-key> from='<sender>'
+bao kv put kv/apps/ngdpbase-demo/ngdpbase-demo-secrets admin-password=<password> session-secret=<random>
+kubectl -n ngdpbase-demo rollout restart deployment/ngdpbase-demo
 ```
 
-Read the admin password back when you need it:
-
-```bash
-kubectl -n ngdpbase-demo get secret ngdpbase-demo-secrets -o jsonpath='{.data.admin-password}' | base64 -d; echo
-```
+Read the admin password back when you need it (OpenBao UI, or `bao kv get -field=admin-password kv/apps/ngdpbase-demo/ngdpbase-demo-secrets`). The ExternalSecrets refresh hourly; to sync sooner run `kubectl -n ngdpbase-demo annotate externalsecret <name> force-sync=$(date +%s) --overwrite`.
 
 Resend's free tier is roughly __100 sends/day__ and every sign-in request spends one. The per-IP budget in `ngdpbase.mail.rate-limit.*` is enabled in the ConfigMap for exactly that reason — do not turn it off here.
 
@@ -145,8 +137,8 @@ hostPath `/mnt/local-k3s-data/ngdpbase-demo` (2Gi). Treated as disposable.
 
 | Secret | Where |
 | --- | --- |
-| Session secret, admin password | Secret `ngdpbase-demo/ngdpbase-demo-secrets`, keys `session-secret`, `admin-password` (made by hand) |
-| Resend mail | Secret `ngdpbase-demo/ngdpbase-demo-resend`, keys `api-key`, `from` (made by hand) |
+| Session secret, admin password | OpenBao `apps/ngdpbase-demo/ngdpbase-demo-secrets` → Secret `ngdpbase-demo-secrets`, keys `session-secret`, `admin-password` |
+| Resend mail | OpenBao `apps/ngdpbase-demo/ngdpbase-demo-resend` → Secret `ngdpbase-demo-resend`, keys `api-key`, `from` |
 
 ### Dependencies
 

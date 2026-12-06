@@ -785,8 +785,8 @@ emails alerts. Blackbox probes check that the public sites answer.
 | Grafana OIDC client secret | OpenBao `apps/monitoring/grafana-oauth` → Secret `grafana-oauth`, key `client-secret` |
 | Grafana read of TeslaMate DB | OpenBao `apps/teslamate/teslamate`, property `database-password` → Secret `grafana-teslamate-db` |
 | Alertmanager mail (Resend) | OpenBao `apps/monitoring/alertmanager-secrets` → Secret `alertmanager-secrets` |
-| NetAlertX API token | Secret `monitoring/netalertx-api-token`, key `token` (made by hand) |
-| Home Assistant token | Secret `monitoring/homeassistant-api-token`, key `token` (made by hand) |
+| NetAlertX API token | OpenBao `apps/monitoring/netalertx-api-token` → Secret `netalertx-api-token`, key `token` |
+| Home Assistant token | OpenBao `apps/monitoring/homeassistant-api-token` → Secret `homeassistant-api-token`, key `token` |
 
 ### Dependencies
 
@@ -808,8 +808,8 @@ Grafana, copy back
 `/deby-backup/host/daily/latest/rootfs/mnt/local-k3s-data/grafana/` with the
 pod scaled to 0. Dashboards defined in git come back on their own.
 
-(c) deby rebuilt: restore `/mnt/local-k3s-data`, recreate the two hand-made
-token Secrets, then `flux reconcile kustomization apps --with-source`.
+(c) deby rebuilt: restore `/mnt/local-k3s-data`, make sure OpenBao is unsealed (it recreates all Secrets, including the NetAlertX and
+Home Assistant tokens), then `flux reconcile kustomization apps --with-source`.
 
 ### Health checks
 
@@ -821,7 +821,6 @@ kubectl -n monitoring port-forward svc/prometheus 9090 &   # then open /targets
 
 ### Known gaps
 
-- `netalertx-api-token` and `homeassistant-api-token` are not in git or OpenBao.
 - `grafana-ingress` has no `ingressClassName`.
 - Loki NodePort has no auth on the LAN.
 - Prometheus, Loki and Alertmanager PVCs use reclaim policy `Delete`.
