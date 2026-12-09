@@ -16,7 +16,7 @@ metadata:
   name: openbao-snapshot
   namespace: openbao
 spec:
-  schedule: "30 2 * * *"
+  schedule: "30 3 * * *"
   timeZone: America/New_York
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3

@@ -71,6 +71,7 @@ spec:
             # backup.destination=/nas-backup, so the path must exist here too.
             - name: nas-archive
               mountPath: /nas-backup
+              mountPropagation: HostToContainer
           resources:
             requests:
               cpu: 100m

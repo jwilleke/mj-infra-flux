@@ -150,8 +150,9 @@ kubectl get certificate -n shared-resources
 - __Authentication__: None (public read-only access)
 - __Container__: Runs as nginx user (101:101)
 - __Filesystem__: Read-only root filesystem
-- __Volume__: hostPath mounted read-only
+- __Volume__: hostPath mounted read-only (`mountPropagation: HostToContainer`)
 - __Headers__: Security headers applied via nginx config
+- __Probes__: liveness hits `/healthz`, answered by nginx itself and independent of the NFS volume, so a Tank restart cannot get the container killed. Readiness still probes `/`, which reads the NFS folder.
 
 ## Resource Limits
 

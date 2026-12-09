@@ -21,7 +21,7 @@ start the cluster.
 | --- | --- |
 | Raft | hostPath PV `/mnt/local-k3s-data/openbao` (`storageClassName: ""`, Retain) |
 | Audit log | hostPath PV `/mnt/local-k3s-data/openbao-audit` |
-| Raft snapshots | `/mnt/tank/jims/data/systems/deby/openbao/snapshots` (CronJob 02:30 America/New_York, newest 14 kept) |
+| Raft snapshots | `/mnt/tank/jims/data/systems/deby/openbao/snapshots` (CronJob 03:30 America/New_York, newest 14 kept) |
 | Unseal key file | `/mnt/tank/jims/data/systems/deby/openbao/unseal.key` (NAS `jims` share, mounted read-only) |
 
 `backup-deby.sh` also rsyncs the live raft directory because it lives under
@@ -305,7 +305,8 @@ ESO would overwrite the working Secret with it at the first sync.
 
 ## Snapshots
 
-CronJob `openbao-snapshot` runs at 02:30 America/New_York (`timeZone` set)
+CronJob `openbao-snapshot` runs at 03:30 America/New_York (`timeZone` set; moved from 02:30 so it
+stays clear of the Sunday 02:00 Tank update slot)
 and writes `/mnt/tank/jims/data/systems/deby/openbao/snapshots/openbao-<utc>.snap` (mode 0440, group 988). It keeps the
 newest 14 files. The folder is on the NAS, so it survives a lost deby.
 
@@ -416,7 +417,7 @@ replace most SOPS files.
 | Raft data | hostPath `/mnt/local-k3s-data/openbao` |
 | Audit log | hostPath `/mnt/local-k3s-data/openbao-audit` |
 | Unseal key file | NAS `/mnt/tank/jims/data/systems/deby/openbao/unseal.key` (mounted read-only) |
-| Snapshots | CronJob `openbao-snapshot`, daily 02:30 ET → `/mnt/tank/jims/data/systems/deby/openbao/snapshots`, newest 14 kept |
+| Snapshots | CronJob `openbao-snapshot`, daily 03:30 ET → `/mnt/tank/jims/data/systems/deby/openbao/snapshots`, newest 14 kept |
 | External Secrets | namespace `external-secrets`, HelmRelease 2.15.0; ClusterSecretStore `openbao` (Host: `openbao.openbao.svc`, Port: `8200`, HTTP, KV v2), Flux Kustomizations `external-secrets` and `openbao-secret-store` |
 
 ### Secrets
