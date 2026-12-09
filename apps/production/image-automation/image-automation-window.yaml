@@ -18,7 +18,8 @@
 # all week, and a newly added automation is suspended on the next guard run.
 #
 # Automations labelled maintenance.nerdsbythehour.com/window-exempt=true
-# are left alone (GeoHazardWatch, which may pick up every ngdpbase release).
+# are left alone (GeoHazardWatch, which may pick up every ngdpbase release,
+# and live and demo yourPHR, which may pick up every tagged yourPHR release).
 # Those manifests declare spec.suspend: false so Flux keeps them unsuspended.
 # Other ImageUpdateAutomation manifests still omit spec.suspend so the
 # window jobs can hot-patch them.
