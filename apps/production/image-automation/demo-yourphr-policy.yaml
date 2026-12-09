@@ -3,7 +3,15 @@ kind: ImageUpdateAutomation
 metadata:
   name: demo-yourphr
   namespace: flux-system
+  labels:
+    # Exempt from the weekly window jobs. Jim, 2026-12-09: live and demo
+    # yourPHR may pick up every tagged yourPHR release immediately, like
+    # GeoHazardWatch.
+    maintenance.nerdsbythehour.com/window-exempt: "true"
 spec:
+  # Declared in Git so Flux keeps this unsuspended; the window jobs skip
+  # it because of the label above.
+  suspend: false
   # Shares the existing yourphr ImageRepository/ImagePolicy (flux-system:yourphr) — same GHCR scan,
   # same release-gated semver policy. This is a SEPARATE ImageUpdateAutomation so the demo
   # deployment.yaml's image bump commits independently of prod's (mj-infra-flux#147, Phase 5).

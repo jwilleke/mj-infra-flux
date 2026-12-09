@@ -41,7 +41,15 @@ kind: ImageUpdateAutomation
 metadata:
   name: yourphr
   namespace: flux-system
+  labels:
+    # Exempt from the weekly window jobs. Jim, 2026-12-09: live and demo
+    # yourPHR may pick up every tagged yourPHR release immediately, like
+    # GeoHazardWatch.
+    maintenance.nerdsbythehour.com/window-exempt: "true"
 spec:
+  # Declared in Git so Flux keeps this unsuspended; the window jobs skip
+  # it because of the label above.
+  suspend: false
   interval: 1m   # reconcile the deployment.yaml image bump promptly after a new tag is found (was 5m)
   sourceRef:
     kind: GitRepository
