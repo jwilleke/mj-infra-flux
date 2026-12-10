@@ -125,6 +125,7 @@ spec:
         - name: unseal
           mountPath: /openbao/unseal
           readOnly: true
+          mountPropagation: HostToContainer
       serviceAccount:
         create: true
         name: openbao

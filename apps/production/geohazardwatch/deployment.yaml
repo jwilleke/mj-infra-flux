@@ -104,6 +104,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
+              mountPropagation: HostToContainer
             - name: fast
               mountPath: /app/fast
           resources:
