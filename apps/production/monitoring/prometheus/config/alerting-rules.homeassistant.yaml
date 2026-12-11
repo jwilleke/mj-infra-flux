@@ -107,3 +107,98 @@ groups:
             state"). Roughly a third of the standing baseline is `unknown`, so
             do not read the count as a device-unreachable tally. Vehicle
             entities are excluded — see the comment on the rule.
+
+      # UniFi Protect AI Port outdoor cameras stopped recording motion events
+      # (homelab#131). From Nov 22 to Dec 11 2026 rack-ai-port (192.168.68.40)
+      # was wedged: the four cameras paired to it (outdoors-drive-cam,
+      # outdoors-front-walk-cam, outdoors-back-west-cam,
+      # outdoors-back-east-cam) kept recording continuously but logged no
+      # motion events, and nobody noticed for 18 days.
+      #
+      # Thresholds come from Home Assistant history for Nov 10-22, the 13 days
+      # before the outage (motion events per day):
+      #   drive_cam   (outdoors-drive-cam)      125-217, avg 171, no quiet day
+      #   g4_dome     (outdoors-front-walk-cam)   7-31,  avg 16,  no quiet day
+      #   camera_back (outdoors-back-west-cam)    0-19,  avg 6,   one quiet day
+      #   g4_bullet   (outdoors-back-east-cam)    1-31,  avg 4
+      #
+      # hass_state_change_total also counts transitions to and from
+      # unavailable when the Protect integration reloads (seen every few days
+      # during the outage, on all four cameras at once). That can clear a
+      # firing alert for a while, but the condition comes back within a day,
+      # so a stall is still caught; it does not cause false alarms.
+      - alert: UniFiProtectAIPortStalled
+        expr: |
+          count(
+            increase(hass_state_change_total{entity=~"binary_sensor.(drive_cam|camera_back|g4_dome|g4_bullet)_motion"}[24h]) == 0
+          ) == 4
+        for: 1h
+        labels:
+          severity: critical
+          host: hapi
+          source: homeassistant
+        annotations:
+          summary: "UniFi Protect: all four AI Port outdoor cameras had no motion events for 24h"
+          description: |
+            None of the four outdoor cameras paired to rack-ai-port
+            (192.168.68.40) has changed motion state in 24 hours:
+            outdoors-drive-cam, outdoors-front-walk-cam (g4_dome),
+            outdoors-back-west-cam (camera_back) and outdoors-back-east-cam
+            (g4_bullet). drive_cam alone normally logs 125+ motion events a
+            day, so this points at the AI Port rather than at the cameras.
+            Check rack-ai-port in UniFi Protect. If a soft restart leaves it
+            stuck "restarting", power-cycle its PoE port on
+            rack-usw-pro-24-poe (192.168.68.7). Logs: /srv/unifi-protect/logs/aiport.log
+            and errors.log on the UNVR Pro.
+            Tracking: https://github.com/jwilleke/homelab/issues/131
+
+      # Per-camera rules skip when all four are silent, so an AI Port stall
+      # sends one alert (UniFiProtectAIPortStalled) instead of several.
+      - alert: UniFiProtectFrontCameraSilent
+        expr: |
+          increase(hass_state_change_total{entity=~"binary_sensor.(drive_cam|g4_dome)_motion"}[24h]) == 0
+          unless on()
+          count(
+            increase(hass_state_change_total{entity=~"binary_sensor.(drive_cam|camera_back|g4_dome|g4_bullet)_motion"}[24h]) == 0
+          ) == 4
+        for: 1h
+        labels:
+          severity: warning
+          host: hapi
+          source: homeassistant
+        annotations:
+          summary: "UniFi Protect: {{ $labels.friendly_name }} had no motion events for 24h"
+          description: |
+            {{ $labels.entity }} ({{ $labels.friendly_name }}) has not changed
+            motion state in 24 hours, while other AI Port outdoor cameras
+            still have. Before the Nov 22 2026 outage this camera never went a
+            full day without motion (drive_cam 125-217/day, g4_dome 7-31/day).
+            Check the camera and its pairing to rack-ai-port (192.168.68.40)
+            in UniFi Protect.
+            Tracking: https://github.com/jwilleke/homelab/issues/131
+
+      # 72h because the backyard cameras are quiet: camera_back had one
+      # zero-motion day in Nov 10-22, and g4_bullet has 1-event days.
+      - alert: UniFiProtectBackyardCameraSilent
+        expr: |
+          increase(hass_state_change_total{entity=~"binary_sensor.(camera_back|g4_bullet)_motion"}[72h]) == 0
+          unless on()
+          count(
+            increase(hass_state_change_total{entity=~"binary_sensor.(drive_cam|camera_back|g4_dome|g4_bullet)_motion"}[24h]) == 0
+          ) == 4
+        for: 1h
+        labels:
+          severity: warning
+          host: hapi
+          source: homeassistant
+        annotations:
+          summary: "UniFi Protect: {{ $labels.friendly_name }} had no motion events for 72h"
+          description: |
+            {{ $labels.entity }} ({{ $labels.friendly_name }}) has not changed
+            motion state in 72 hours, while other AI Port outdoor cameras
+            still have. These backyard cameras are quiet (camera_back
+            0-19/day, g4_bullet 1-31/day before the Nov 22 2026 outage), so
+            the window is 72 hours to avoid false alarms on a quiet day.
+            Check the camera and its pairing to rack-ai-port (192.168.68.40)
+            in UniFi Protect.
+            Tracking: https://github.com/jwilleke/homelab/issues/131
