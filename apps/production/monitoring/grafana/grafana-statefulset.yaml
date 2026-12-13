@@ -23,7 +23,7 @@ spec:
       containers:
         - name: grafana
           # for latest tag: https://hub.docker.com/r/grafana/grafana/tags
-          image: grafana/grafana:13.2.7@sha256:9fd7619deb8923fc422f2183c3f82fc8dc2f668fd2b54b087336f597cfd92b0d # {"$imagepolicy": "flux-system:grafana"}
+          image: grafana/grafana:13.2.8@sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4 # {"$imagepolicy": "flux-system:grafana"}
           ports:
             - containerPort: 3000
               name: http-grafana
