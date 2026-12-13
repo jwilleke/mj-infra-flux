@@ -340,7 +340,12 @@ metadata:
 spec:
   # Re-assert the last desired state every 30 minutes (heals a missed
   # edge job and suspends automations added mid-week).
-  schedule: "0,30 * * * *"
+  # Runs at :05 and :35, not :00 and :30, so it never starts together with
+  # the Saturday 22:00 unsuspend or Sunday 02:00 suspend job. On
+  # 2026-12-13 02:00 the guard read the desired-state annotation before the
+  # suspend job had written it and re-unsuspended 10 automations until the
+  # 02:30 run (https://github.com/jwilleke/mj-infra-flux/issues/324).
+  schedule: "5,35 * * * *"
   timeZone: America/New_York
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
