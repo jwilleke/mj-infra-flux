@@ -1,0 +1,24 @@
+name: project-sync
+
+# Calls the reusable label → Project sync in jwilleke/ngdpbase for the HomeLab board
+# (project 6), so this repo's issues reach its Priority and Status fields on the event.
+# The mapping lives there, in one copy: .github/scripts/project-sync.mjs.
+#
+# Needs the secret PROJECT_SYNC_TOKEN in THIS repo: a classic personal access token with the
+# `project` scope. Without it the job warns and does nothing.
+#
+# https://github.com/jwilleke/mjs-project-template/blob/master/docs/workflow.md
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled, transferred]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    uses: jwilleke/ngdpbase/.github/workflows/project-sync.yml@master
+    with:
+      project_number: '6'
+    secrets: inherit
