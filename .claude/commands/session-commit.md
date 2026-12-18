@@ -1,7 +1,6 @@
 # Session Commit
 
-Commit the session's work, refresh the priority mirror, journal the session, and update
-related GitHub issues. The personal log is __never committed__.
+Commit the session's work, journal the session, and update related GitHub issues. The personal log is __never committed__.
 
 ## Steps
 
@@ -18,23 +17,7 @@ related GitHub issues. The personal log is __never committed__.
 - Write a Conventional Commit message: `type(scope): description`.
 - Commit.
 
-### Step 3: Refresh `TODO.md` and commit it
-
-- Regenerate `TODO.md` from the current GitHub issue labels (same banding as `/pstatus`:
-  P0 / Epics / P1 / P2 / In review / Deferred / Needs triage). The `▶ Resume here` pointer is owned by `/wrap`; no need
-  to preserve it here. If `/pstatus` was just run, it is already current.
-- Apply `needs-triage` to any open issue with no placement label (`P0` / `P1` / `P2` / `deferred` /
-  `in-review`) that is not an epic, exactly as `/pstatus` does, and place items by its precedence
-  rules. Two commands that regenerate the same file from the same
-  labels must not disagree about what an unlabeled issue means.
-- Follow `.markdownlint-cli2.jsonc`, the control file for markdown style — including for any bare
-  URL that arrives inside an issue or PR title. `TODO.md` is generated, so a violation turns the lint
-  job red on a file nobody hand-edited.
-- Where `TODO.md` carries `<!-- KIT:END -->`, regenerate only the bands above it and leave
-  everything below untouched — that content belongs to the repo, not the kit.
-- Stage and commit `TODO.md` if it changed: `docs: refresh TODO from issue labels`.
-
-### Step 4: Journal the session (local only — NOT committed)
+### Step 3: Journal the session (local only — NOT committed)
 
 Append an entry to `private/project_log.md` (gitignored), newest on top:
 
@@ -53,20 +36,20 @@ Append an entry to `private/project_log.md` (gitignored), newest on top:
 
 Use today's date; `NN` increments per same-day entry starting at `01`.
 
-### Step 5: Update related GitHub issues
+### Step 4: Update related GitHub issues
 
 For each related open issue:
 
 - Comment summarizing what was done, referencing the commit hash(es).
 - If the work fully resolves it, say so but do __not__ close it — let the operator decide
-  (consider adding `in-review`).
+  (consider adding `needs-verify`).
 - Use `gh issue comment <number> --body "<comment>"`.
-- __When an issue or PR is closed, remove `in-review` as part of closing it__ —
-  `gh issue edit <n> --remove-label in-review`, before or with the close. A closed item that keeps
-  the label makes it stop meaning "awaiting a decision", and the queue it drives stops being
+- __When an issue or PR is closed, remove its state label as part of closing it__ —
+  `gh issue edit <n> --remove-label needs-verify` (or whichever it carries), before or with the
+  close. A closed item that keeps the label makes it stop meaning what it says, and the queue it drives stops being
   trustworthy.
 
-### Step 6: Push
+### Step 5: Push
 
 - Ask the operator whether to push to remote.
 
