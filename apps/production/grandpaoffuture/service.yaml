@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: grandpaoffuture
+  namespace: grandpaoffuture
+  labels:
+    app: grandpaoffuture
+spec:
+  type: ClusterIP
+  selector:
+    app: grandpaoffuture
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+      protocol: TCP

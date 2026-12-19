@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grandpaoffuture-seed
+  namespace: grandpaoffuture
+data:
+  # First-boot seed only. The init container "seed-config" copies
+  # app-custom-config.json into /app/fast/config/ only when that file does not
+  # exist yet, so later edits (for example from /admin/configuration, which
+  # writes this file) are kept across restarts and image bumps.
+  #
+  # ngdpbase config files use flat dotted keys, never nested objects.
+  app-custom-config.json: |
+    {
+      "_comment": "Seeded on first boot from the grandpaoffuture-seed ConfigMap (mj-infra-flux apps/production/grandpaoffuture). Edit here or in /admin/configuration afterwards.",
+      "ngdpbase.server.host": "0.0.0.0",
+      "ngdpbase.server.port": 3000,
+      "ngdpbase.application-name": "Grandpa of the Future",
+      "ngdpbase.application.base-url": "https://grandpaoffuture.com",
+      "ngdpbase.application.organization.file": "grandpaoffuture-com.json",
+      "ngdpbase.application.registration": false,
+      "ngdpbase.application.registration.password": false,
+      "ngdpbase.auth.magic-link.enabled": false,
+      "ngdpbase.auth.magic-link.auto-provision": false,
+      "ngdpbase.auth.agent-token.enabled": true,
+      "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
+      "ngdpbase.session.secure": true,
+      "ngdpbase.session.sameSite": "lax"
+    }
+
+  # The install's anchor Organization (ngdpbase#1027). Without it no role is
+  # ever assigned to any user, so admin could not edit. Mounted read-only at
+  # /app/fast/organizations/grandpaoffuture-com.json. Carries no personal data:
+  # the site is public and renders the organization through its UI.
+  grandpaoffuture-com.json: |
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": "https://grandpaoffuture.com/",
+      "name": "Grandpa of the Future",
+      "url": "https://grandpaoffuture.com/"
+    }

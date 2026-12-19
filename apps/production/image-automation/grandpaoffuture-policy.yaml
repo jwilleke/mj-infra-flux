@@ -1,0 +1,59 @@
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  # grandpaoffuture.com runs the stock ngdpbase image (mj-infra-flux#333).
+  # Modelled on geohazardwatch-policy.yaml.
+  name: grandpaoffuture-ngdpbase
+  namespace: flux-system
+spec:
+  image: ghcr.io/jwilleke/ngdpbase
+  interval: 10m
+  # GHCR package is PUBLIC - scanned anonymously, no pull secret needed.
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: grandpaoffuture-ngdpbase
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: grandpaoffuture-ngdpbase
+  policy:
+    semver:
+      # Auto-update minor and patch within the current major. A major bump
+      # requires widening this range by hand.
+      range: ">=5.58.0 <6.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: grandpaoffuture-ngdpbase
+  namespace: flux-system
+  labels:
+    # Exempt from the weekly window jobs, like the other ngdpbase sites
+    # (geohazardwatch, ngdpbase-demo).
+    maintenance.nerdsbythehour.com/window-exempt: "true"
+spec:
+  suspend: false
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: master
+    commit:
+      author:
+        email: fluxcdbot@users.noreply.github.com
+        name: fluxcdbot
+      messageTemplate: |
+        chore(image-automation): bump grandpaoffuture to {{range .Changed.Changes}}{{.NewValue}} {{end}}
+    push:
+      branch: master
+  update:
+    # Scans the app dir for the
+    # `# {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}` marker.
+    # Scoped to this directory so it never touches the other ngdpbase sites.
+    path: ./apps/production/grandpaoffuture
+    strategy: Setters

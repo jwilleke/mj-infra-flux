@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grandpaoffuture
+  namespace: grandpaoffuture
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-production"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - grandpaoffuture.nerdsbythehour.com
+      secretName: grandpaoffuture-tls
+  rules:
+    - host: grandpaoffuture.nerdsbythehour.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: grandpaoffuture
+                port:
+                  number: 80

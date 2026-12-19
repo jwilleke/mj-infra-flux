@@ -1,0 +1,102 @@
+# grandpaoffuture
+
+Public site at `https://grandpaoffuture.com`: Jim's hub for his "Limits Off" ("Grandpa of the Future") articles, with references and links to and from X and YouTube. Source issue: [mj-infra-flux#333](https://github.com/jwilleke/mj-infra-flux/issues/333).
+
+Runs the __stock__ [`ngdpbase`](https://github.com/jwilleke/ngdpbase) image, no add-ons. Modelled on [`geohazardwatch`](../geohazardwatch/README.md) (storage, Service, LAN Ingress) and [`ngdpbase-demo`](../ngdpbase-demo/README.md) (admin password from a Secret, public via the Cloudflare Tunnel).
+
+## Architecture
+
+- __Image__: `ghcr.io/jwilleke/ngdpbase:X.Y.Z`, the stock image.
+- __Storage__: ngdpbase's two-tier layout, split across two hostPath volumes, like `geohazardwatch`:
+  - __Fast tier__ (`FAST_STORAGE=/app/fast`): `hostPath /mnt/local-k3s-data/grandpaoffuture` on deby's local disk (covered by `backup-deby.sh`). Holds config (`config/app-custom-config.json`), the per-instance `.env`, users, sessions, agent tokens, logs, search index and scheduled-job state. Must be local disk (ngdpbase#1714).
+  - __Slow tier__ (`SLOW_STORAGE=/app/data`): `hostPath /mnt/tank/jims/data/systems/grandpaoffuture` on NFS. Holds pages, attachments, comments, footnotes and backups.
+  - Both are `DirectoryOrCreate`: this is a new site, so an empty fast tier on first boot is the intended fresh install.
+- __Database__: none; everything is files.
+- __Public path__: Cloudflare Tunnel -> Service `grandpaoffuture.grandpaoffuture.svc.cluster.local:80` -> pod `:3000`. Bypasses Traefik and Authentik, so anyone can read without an account.
+- __Internal path__: Traefik Ingress on `grandpaoffuture.nerdsbythehour.com` with a cert-manager Let's Encrypt cert, to check the pod independently of the tunnel.
+
+## How it's exposed publicly: Cloudflare Tunnel (not Traefik)
+
+```text
+Internet -> Cloudflare Edge (TLS terminated here)
+        -> Tunnel -> cloudflared (apps/production/cloudflared, shared tunnel)
+        -> Service grandpaoffuture.grandpaoffuture.svc.cluster.local:80 -> pod :3000
+```
+
+### Cloudflare dashboard step (manual, not in git)
+
+Zero Trust -> existing tunnel -> __Published application routes__ -> add:
+
+| Subdomain | Domain | Type | Service |
+|---|---|---|---|
+| (blank, apex) | `grandpaoffuture.com` | `HTTP` | `grandpaoffuture.grandpaoffuture.svc.cluster.local:80` |
+| `www` (optional) | `grandpaoffuture.com` | `HTTP` | `grandpaoffuture.grandpaoffuture.svc.cluster.local:80` |
+
+Saving auto-creates the proxied DNS record. If `www` is added, a Cloudflare Redirect Rule from `www.grandpaoffuture.com` to the apex keeps one canonical address (the site's `ngdpbase.application.base-url` is the apex).
+
+## Access model
+
+| Who | Can |
+|---|---|
+| Anonymous | Read public pages and search; nothing else (default policy `anonymous-read-only`) |
+| `admin` (Jim) | Everything, including publishing and editing |
+| Agent holding an agent token minted by `admin` | `POST /api/page/ingest`, `GET /api/page-source/:page`, `GET /api/page-metadata/:page` only |
+
+Sign-ups are off: `ngdpbase.application.registration: false` (as on geohazardwatch), the password `/register` form is off, and magic-link sign-in and auto-provisioning are off. No mail is configured, so there is no password-reset mail.
+
+### Site configuration
+
+`configmap.yaml` (`grandpaoffuture-seed`) holds the first-boot `app-custom-config.json`. The `seed-config` init container copies it to `/app/fast/config/app-custom-config.json` __only if that file does not exist__, so later edits on the volume (including saves from `/admin/configuration`) survive restarts and image bumps. To reset to the seeded values, delete the file on the host and restart the pod.
+
+Main seeded keys:
+
+| Key | Value | Why |
+|---|---|---|
+| `ngdpbase.application-name` | `Grandpa of the Future` | Site title |
+| `ngdpbase.application.base-url` | `https://grandpaoffuture.com` | Links in pages, feeds and ingest responses |
+| `ngdpbase.application.registration` | `false` | No open sign-ups |
+| `ngdpbase.auth.agent-token.enabled` | `true` | Lets `admin` mint `ngdp_at_...` tokens for `POST /api/page/ingest` |
+| `ngdpbase.user.security.defaultpassword` | `$NGDPBASE_ADMIN_PASSWORD` | The bootstrap `admin` account is created with the Secret's password, never `admin123` |
+| `ngdpbase.application.organization.file` | `grandpaoffuture-com.json` | Anchor Organization (ngdpbase#1027), mounted read-only from the same ConfigMap |
+
+## Secrets
+
+> __Values are in OpenBao, not in git.__ One ExternalSecret (`grandpaoffuture-secrets-externalsecret.yaml`) fills Secret `grandpaoffuture-secrets` from OpenBao at `kv/apps/grandpaoffuture/grandpaoffuture-secrets`.
+
+__Create the OpenBao secret BEFORE merging the PR that adds this app.__ `admin-password` is deliberately not `optional`, so without the Secret the pod stays in `CreateContainerConfigError`. The `apps` Flux Kustomization has `wait: true`, so that would leave `apps` unhealthy (the lesson from #331, Postiz).
+
+| Key | Description |
+|---|---|
+| `admin-password` | Password for the bootstrap `admin` account, applied on the first boot only. Required. |
+| `session-secret` | Session secret (optional in the Deployment; set it anyway). Random, at least 32 characters. |
+
+```bash
+bao kv put kv/apps/grandpaoffuture/grandpaoffuture-secrets admin-password='<strong-password>' session-secret="$(openssl rand -hex 32)"
+```
+
+The values are read as environment variables at start. After changing one, run `kubectl -n grandpaoffuture rollout restart deployment/grandpaoffuture`. Changing `admin-password` later does __not__ change the existing `admin` password; change that in the UI.
+
+## First deploy notes
+
+1. Create the OpenBao secret above.
+2. Merge the PR. Flux creates the namespace, seeds storage and starts the pod.
+3. Add the Cloudflare Tunnel route (table above).
+4. Sign in at `https://grandpaoffuture.com/login` as `admin` with the OpenBao `admin-password`. Optionally change the display name to Jim.
+5. Mint the agent ingest token: Profile -> __My tokens and devices__ -> mint a token with the `page-create` and `page-edit` scopes, then give it to the agent as `NGDP_API_TOKEN` for `POST /api/page/ingest`. Agent tokens are short-lived by design: `ngdpbase.auth.agent-token.max-ttl-hours` defaults to 24, and a token can be extended up to that ceiling. Raise `max-ttl-hours` in the site config if the agent should hold a longer-lived token.
+6. Rename or edit the front page (`ngdpbase.front-page`, default `Welcome`) as wanted.
+
+## Auto-update
+
+[`../image-automation/grandpaoffuture-policy.yaml`](../image-automation/grandpaoffuture-policy.yaml) scans `ghcr.io/jwilleke/ngdpbase` every 10m and rewrites the `# {"$imagepolicy": ...}`-marked line in `deployment.yaml` for any `>=5.58.0 <6.0.0` tag. Scoped to this directory. Labelled window-exempt like the other ngdpbase sites.
+
+## Verify
+
+```bash
+kubectl -n grandpaoffuture get pods                                                   # 1/1 Running
+kubectl -n grandpaoffuture logs deploy/grandpaoffuture -c seed-config                 # seeded on first boot
+curl -o /dev/null -w "%{http_code}\n" https://grandpaoffuture.com/                    # 200
+curl -sI https://grandpaoffuture.com/ | grep -i location                              # empty: no Authentik redirect
+curl -o /dev/null -w "%{http_code}\n" https://grandpaoffuture.nerdsbythehour.com/     # 200 (LAN)
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://grandpaoffuture.com/api/page/ingest \
+  -H "Content-Type: application/json" -d '{}'                                         # 401: anonymous cannot publish
+```
