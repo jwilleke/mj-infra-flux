@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: postiz
+  namespace: postiz
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    traefik.ingress.kubernetes.io/router.middlewares: postiz-postiz-forwarded-proto@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - postiz.nerdsbythehour.com
+      secretName: postiz-tls
+  rules:
+    - host: postiz.nerdsbythehour.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: postiz
+                port:
+                  number: 5000
