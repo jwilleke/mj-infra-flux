@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: postiz
+
+resources:
+  - namespace.yaml
+  - postiz-db-pv.yaml
+  - postiz-db-pvc.yaml
+  - postiz-redis-pv.yaml
+  - postiz-redis-pvc.yaml
+  - postiz-uploads-pv.yaml
+  - postiz-uploads-pvc.yaml
+  - postiz-config-pv.yaml
+  - postiz-config-pvc.yaml
+  - postiz-temporal-db-pv.yaml
+  - postiz-temporal-db-pvc.yaml
+  - postiz-temporal-es-pv.yaml
+  - postiz-temporal-es-pvc.yaml
+  - postiz-configmap.yaml
+  - temporal-dynamicconfig-configmap.yaml
+  - ./postiz-secret-externalsecret.yaml
+  - postiz-postgres-deployment.yaml
+  - postiz-postgres-service.yaml
+  - postiz-redis-deployment.yaml
+  - postiz-redis-service.yaml
+  - temporal-postgresql-deployment.yaml
+  - temporal-postgresql-service.yaml
+  - temporal-elasticsearch-deployment.yaml
+  - temporal-elasticsearch-service.yaml
+  - temporal-deployment.yaml
+  - temporal-service.yaml
+  - postiz-deployment.yaml
+  - postiz-service.yaml
+  - postiz-forwarded-proto-middleware.yaml
+  - postiz-ingress.yaml
