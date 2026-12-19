@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postiz
+  labels:
+    app.kubernetes.io/name: postiz
+    app.kubernetes.io/component: social-scheduling

@@ -1,0 +1,9 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: postiz-forwarded-proto
+  namespace: postiz
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-Proto: https

@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postiz-config
+  namespace: postiz
+data:
+  MAIN_URL: "https://postiz.nerdsbythehour.com"
+  FRONTEND_URL: "https://postiz.nerdsbythehour.com"
+  NEXT_PUBLIC_BACKEND_URL: "https://postiz.nerdsbythehour.com/api"
+  BACKEND_INTERNAL_URL: "http://localhost:3000"
+  REDIS_URL: "redis://postiz-redis:6379"
+  TEMPORAL_ADDRESS: "temporal:7233"
+  IS_GENERAL: "true"
+  # Flip to "true" after creating the initial admin account.
+  DISABLE_REGISTRATION: "false"
+  RUN_CRON: "true"
+  STORAGE_PROVIDER: "local"
+  UPLOAD_DIRECTORY: "/uploads"
+  NEXT_PUBLIC_UPLOAD_DIRECTORY: "/uploads"
+  API_LIMIT: "90"
+  DISALLOW_PLUS: "true"
+  NX_ADD_PLUGINS: "false"
+  POSTGRES_USER: "postiz"
+  POSTGRES_DB: "postiz"
