@@ -80,6 +80,15 @@ spec:
               value: "/app/fast"
             - name: SLOW_STORAGE
               value: "/app/data"
+            # The user the server runs as (#1693): ngdpbase refuses to start
+            # without PUID and PGID. 977:988 is the owner of the NAS slow tier
+            # /mnt/tank/jims/data/systems/grandpaoffuture (same as
+            # geohazardwatch); SLOW_STORAGE is never re-owned and must be
+            # writable by this user. The fast tier is handed to 977:988 at start.
+            - name: PUID
+              value: "977"
+            - name: PGID
+              value: "988"
             # Consumed by the "$NGDPBASE_ADMIN_PASSWORD" env-ref in the seeded
             # app-custom-config.json, and only on the boot that creates the
             # admin account. NOT optional: a public site must never come up
