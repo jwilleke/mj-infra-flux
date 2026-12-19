@@ -1,0 +1,154 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grandpaoffuture
+  namespace: grandpaoffuture
+  labels:
+    app: grandpaoffuture
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: the hostPath volumes are ReadWriteOnce on a
+  # single node, so an old and a new pod must not hold them at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: grandpaoffuture
+  template:
+    metadata:
+      labels:
+        app: grandpaoffuture
+    spec:
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: wait-for-data
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until [ -d /app/data ] && touch /app/data/.init-check && rm /app/data/.init-check; do
+                echo "waiting for /app/data (NFS mount)..."; sleep 2
+              done
+              echo "/app/data is writable - proceeding"
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+        - name: seed-config
+          # Copies the site configuration into the fast tier only on the very
+          # first boot (when the file is absent). Never overwrites it later.
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /app/fast/config
+              if [ -f /app/fast/config/app-custom-config.json ]; then
+                echo "app-custom-config.json exists - leaving it alone"
+              else
+                cp /seed/app-custom-config.json /app/fast/config/app-custom-config.json
+                chmod 0660 /app/fast/config/app-custom-config.json
+                echo "seeded /app/fast/config/app-custom-config.json"
+              fi
+          volumeMounts:
+            - name: fast
+              mountPath: /app/fast
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+      containers:
+        - name: grandpaoffuture
+          # Stock ngdpbase image, no add-ons (mj-infra-flux#333).
+          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: "production"
+            # Seed required-pages/ on first boot instead of the interactive wizard.
+            - name: HEADLESS_INSTALL
+              value: "true"
+            # Two-tier storage, as on geohazardwatch. FAST_STORAGE (config,
+            # users, sessions, tokens, logs, job state) is local disk because
+            # ngdpbase#1714 refuses job state on NFS. SLOW_STORAGE (pages,
+            # attachments, backups) is on the NAS.
+            - name: FAST_STORAGE
+              value: "/app/fast"
+            - name: SLOW_STORAGE
+              value: "/app/data"
+            # Consumed by the "$NGDPBASE_ADMIN_PASSWORD" env-ref in the seeded
+            # app-custom-config.json, and only on the boot that creates the
+            # admin account. NOT optional: a public site must never come up
+            # with the shipped admin/admin123 default.
+            - name: NGDPBASE_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-secrets
+                  key: admin-password
+            # NGDPBASE_SESSION_SECRET, not SESSION_SECRET (mj-infra-flux#213).
+            - name: NGDPBASE_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-secrets
+                  key: session-secret
+                  optional: true
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+              mountPropagation: HostToContainer
+            - name: fast
+              mountPath: /app/fast
+            # The anchor Organization (ngdpbase#1027), read from
+            # ngdpbase.application.organization.storagedir (FAST_STORAGE).
+            - name: seed
+              mountPath: /app/fast/organizations/grandpaoffuture-com.json
+              subPath: grandpaoffuture-com.json
+              readOnly: true
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /health/liveness
+              port: 3000
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: 3000
+            initialDelaySeconds: 45
+            periodSeconds: 10
+            timeoutSeconds: 15
+            failureThreshold: 3
+      volumes:
+        - name: data
+          hostPath:
+            path: /mnt/tank/jims/data/systems/grandpaoffuture
+            type: DirectoryOrCreate
+        # Local disk on deby (covered by backup-deby.sh). DirectoryOrCreate:
+        # this is a brand-new site, so an empty fast tier is the intended
+        # fresh install (unlike geohazardwatch, whose seeded folder must exist).
+        - name: fast
+          hostPath:
+            path: /mnt/local-k3s-data/grandpaoffuture
+            type: DirectoryOrCreate
+        - name: seed
+          configMap:
+            name: grandpaoffuture-seed
+            items:
+              - key: app-custom-config.json
+                path: app-custom-config.json
+              - key: grandpaoffuture-com.json
+                path: grandpaoffuture-com.json
+      restartPolicy: Always

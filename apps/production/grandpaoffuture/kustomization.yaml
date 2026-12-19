@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# grandpaoffuture.com: public, read-only ngdpbase site for Jim's "Limits Off"
+# ("Grandpa of the Future") articles (mj-infra-flux#333). Own namespace,
+# two-tier storage like geohazardwatch, no Authentik on the public path
+# (Cloudflare Tunnel straight to the Service).
+
+namespace: grandpaoffuture
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  # Secrets come from OpenBao: kv/apps/grandpaoffuture/grandpaoffuture-secrets
+  - ./grandpaoffuture-secrets-externalsecret.yaml
+
+# Image automation (ImageRepository / ImagePolicy / ImageUpdateAutomation)
+# lives in apps/production/image-automation/grandpaoffuture-policy.yaml,
+# because those resources are in the flux-system namespace and the
+# top-level namespace: above would rewrite them to grandpaoffuture.
+
+labels:
+  - pairs:
+      app.jimwilleke.com/name: grandpaoffuture
