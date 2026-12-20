@@ -59,6 +59,24 @@ Main seeded keys:
 | `ngdpbase.user.security.defaultpassword` | `$NGDPBASE_ADMIN_PASSWORD` | The bootstrap `admin` account is created with the Secret's password, never `admin123` |
 | `ngdpbase.application.organization.file` | `grandpaoffuture-com.json` | Anchor Organization (ngdpbase#1027), mounted read-only from the same ConfigMap |
 
+### Branding
+
+The tab icon and the 24px header logo both come from `ngdpbase.favicon-path` when that key is set in the custom config (otherwise ngdpbase uses the theme default, `/themes/default/assets/favicon.svg`). This site sets `"ngdpbase.favicon-path": "/favicon.svg"`.
+
+`branding/` holds the Grandpa of the Future artwork, made from `iycd/assets/grandpa-of-the-future-avatar.jpg` (the YouTube/X channel avatar):
+
+| File | Served at | Notes |
+|---|---|---|
+| `favicon.svg` | `/favicon.svg` | SVG wrapping the avatar, scaled to 256x256 |
+| `favicon.ico` | `/favicon.ico` | 16, 32 and 48 px, for clients that ask for `/favicon.ico` directly |
+| `apple-touch-icon.png` | `/apple-touch-icon.png` | 180x180; ngdpbase emits no `apple-touch-icon` link, so this only answers direct requests |
+
+They are packed into the `grandpaoffuture-branding` ConfigMap by `configMapGenerator` and mounted read-only over the matching files in `/app/public`, which ngdpbase serves as static files. The generated name carries a content hash, so changing an asset rolls the pod.
+
+Because `seed-config` never rewrites an existing `app-custom-config.json`, the `apply-branding` init container adds `ngdpbase.favicon-path` to the live file when the key is absent, and leaves it and every other key alone otherwise.
+
+ngdpbase has no config key for a default OpenGraph image, a separate logo, or an apple-touch icon.
+
 ## Secrets
 
 > __Values are in OpenBao, not in git.__ One ExternalSecret (`grandpaoffuture-secrets-externalsecret.yaml`) fills Secret `grandpaoffuture-secrets` from OpenBao at `kv/apps/grandpaoffuture/grandpaoffuture-secrets`.
