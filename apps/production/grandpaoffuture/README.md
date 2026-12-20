@@ -75,6 +75,14 @@ They are packed into the `grandpaoffuture-branding` ConfigMap by `configMapGener
 
 Because `seed-config` never rewrites an existing `app-custom-config.json`, the `apply-branding` init container adds `ngdpbase.favicon-path` to the live file when the key is absent, and leaves it and every other key alone otherwise.
 
+### Front page
+
+The site's front page is `ngdpbase.front-page` (ngdpbase default `Welcome`). Jim approved the `Grandpa of the Future` page as the welcome page, so the seed sets `"ngdpbase.front-page": "Grandpa of the Future"`.
+
+On the live file, `apply-branding` sets `ngdpbase.front-page` to `Grandpa of the Future` only when the key is absent or still `Welcome`. Any other value (for example a front page chosen later in `/admin/configuration`) is left alone, as is every other key.
+
+Flux note: Flux's source-controller leaves `*.png` files out of its repository artifact by default. The repo-root `.sourceignore` re-includes `apps/production/grandpaoffuture/branding/apple-touch-icon.png` so the `grandpaoffuture-branding` ConfigMap can be built.
+
 ngdpbase has no config key for a default OpenGraph image, a separate logo, or an apple-touch icon.
 
 ## Secrets
@@ -101,7 +109,7 @@ The values are read as environment variables at start. After changing one, run `
 3. Add the Cloudflare Tunnel route (table above).
 4. Sign in at `https://grandpaoffuture.com/login` as `admin` with the OpenBao `admin-password`. Optionally change the display name to Jim.
 5. Mint the agent ingest token: Profile -> __My tokens and devices__ -> mint a token with the `page-create` and `page-edit` scopes, then give it to the agent as `NGDP_API_TOKEN` for `POST /api/page/ingest`. Agent tokens are short-lived by design: `ngdpbase.auth.agent-token.max-ttl-hours` defaults to 24, and a token can be extended up to that ceiling. Raise `max-ttl-hours` in the site config if the agent should hold a longer-lived token.
-6. Rename or edit the front page (`ngdpbase.front-page`, default `Welcome`) as wanted.
+6. The front page is `Grandpa of the Future` (`ngdpbase.front-page`); change it in `/admin/configuration` if wanted.
 
 ## Auto-update
 
