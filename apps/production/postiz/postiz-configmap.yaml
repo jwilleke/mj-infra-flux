@@ -12,7 +12,7 @@ data:
   TEMPORAL_ADDRESS: "temporal:7233"
   IS_GENERAL: "true"
   # Flip to "true" after creating the initial admin account.
-  DISABLE_REGISTRATION: "false"
+  DISABLE_REGISTRATION: "true"
   RUN_CRON: "true"
   STORAGE_PROVIDER: "local"
   UPLOAD_DIRECTORY: "/uploads"
