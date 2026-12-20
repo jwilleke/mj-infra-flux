@@ -44,6 +44,10 @@ spec:
               value: "v7"
             - name: TEMPORAL_NAMESPACE
               value: "default"
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
           ports:
             - name: grpc
               containerPort: 7233
@@ -62,36 +66,27 @@ spec:
           startupProbe:
             exec:
               command:
-                - temporal
-                - operator
-                - cluster
-                - health
-                - --address
-                - localhost:7233
+                - sh
+                - -c
+                - 'temporal operator cluster health --address "${POD_IP}:7233"'
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 30
           readinessProbe:
             exec:
               command:
-                - temporal
-                - operator
-                - cluster
-                - health
-                - --address
-                - localhost:7233
+                - sh
+                - -c
+                - 'temporal operator cluster health --address "${POD_IP}:7233"'
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 5
           livenessProbe:
             exec:
               command:
-                - temporal
-                - operator
-                - cluster
-                - health
-                - --address
-                - localhost:7233
+                - sh
+                - -c
+                - 'temporal operator cluster health --address "${POD_IP}:7233"'
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 5
