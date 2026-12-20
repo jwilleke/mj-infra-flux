@@ -57,6 +57,33 @@ spec:
             - name: seed
               mountPath: /seed
               readOnly: true
+        - name: apply-branding
+          # The seed-config init container above never touches an existing
+          # app-custom-config.json, so on this already-running site the seeded
+          # ngdpbase.favicon-path would never arrive. This adds ONLY that key,
+          # and only when it is absent, so every other setting (including
+          # edits made in /admin/configuration) is kept. ngdpbase reads the
+          # custom config at start, so the key is live on this same boot.
+          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          command:
+            - node
+            - -e
+            - |
+              const fs = require('fs');
+              const f = '/app/fast/config/app-custom-config.json';
+              if (!fs.existsSync(f)) { console.log(f + ' missing - nothing to do'); process.exit(0); }
+              const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+              if (Object.prototype.hasOwnProperty.call(cfg, 'ngdpbase.favicon-path')) {
+                console.log('ngdpbase.favicon-path already set to ' + JSON.stringify(cfg['ngdpbase.favicon-path']) + ' - leaving it alone');
+              } else {
+                cfg['ngdpbase.favicon-path'] = '/favicon.svg';
+                // Rewrite in place so the file keeps its owner and mode.
+                fs.writeFileSync(f, JSON.stringify(cfg, null, 2) + String.fromCharCode(10));
+                console.log('added ngdpbase.favicon-path=/favicon.svg');
+              }
+          volumeMounts:
+            - name: fast
+              mountPath: /app/fast
       containers:
         - name: grandpaoffuture
           # Stock ngdpbase image, no add-ons (mj-infra-flux#333).
@@ -117,6 +144,22 @@ spec:
               mountPath: /app/fast/organizations/grandpaoffuture-com.json
               subPath: grandpaoffuture-com.json
               readOnly: true
+            # Grandpa of the Future branding, served by ngdpbase's static
+            # handler from /app/public. /favicon.svg is the tab icon and the
+            # header logo once ngdpbase.favicon-path is set; /favicon.ico and
+            # /apple-touch-icon.png answer clients that ask for them directly.
+            - name: branding
+              mountPath: /app/public/favicon.svg
+              subPath: favicon.svg
+              readOnly: true
+            - name: branding
+              mountPath: /app/public/favicon.ico
+              subPath: favicon.ico
+              readOnly: true
+            - name: branding
+              mountPath: /app/public/apple-touch-icon.png
+              subPath: apple-touch-icon.png
+              readOnly: true
           resources:
             requests:
               cpu: "100m"
@@ -160,4 +203,7 @@ spec:
                 path: app-custom-config.json
               - key: grandpaoffuture-com.json
                 path: grandpaoffuture-com.json
+        - name: branding
+          configMap:
+            name: grandpaoffuture-branding
       restartPolicy: Always

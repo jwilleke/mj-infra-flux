@@ -22,6 +22,17 @@ resources:
 # because those resources are in the flux-system namespace and the
 # top-level namespace: above would rewrite them to grandpaoffuture.
 
+# Branding assets (favicon.svg, favicon.ico, apple-touch-icon.png), derived
+# from the Grandpa of the Future channel avatar. The content-hashed name
+# rolls the Deployment whenever an asset changes (same pattern as
+# monitoring/loki).
+configMapGenerator:
+  - name: grandpaoffuture-branding
+    files:
+      - branding/favicon.svg
+      - branding/favicon.ico
+      - branding/apple-touch-icon.png
+
 labels:
   - pairs:
       app.jimwilleke.com/name: grandpaoffuture
