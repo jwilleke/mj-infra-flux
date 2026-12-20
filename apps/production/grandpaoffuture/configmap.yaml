@@ -17,6 +17,7 @@ data:
       "ngdpbase.server.port": 3000,
       "ngdpbase.application-name": "Grandpa of the Future",
       "ngdpbase.favicon-path": "/favicon.svg",
+      "ngdpbase.front-page": "Grandpa of the Future",
       "ngdpbase.application.base-url": "https://grandpaoffuture.com",
       "ngdpbase.application.organization.file": "grandpaoffuture-com.json",
       "ngdpbase.application.registration": false,

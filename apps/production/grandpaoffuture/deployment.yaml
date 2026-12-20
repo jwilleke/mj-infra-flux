@@ -60,10 +60,14 @@ spec:
         - name: apply-branding
           # The seed-config init container above never touches an existing
           # app-custom-config.json, so on this already-running site the seeded
-          # ngdpbase.favicon-path would never arrive. This adds ONLY that key,
-          # and only when it is absent, so every other setting (including
-          # edits made in /admin/configuration) is kept. ngdpbase reads the
-          # custom config at start, so the key is live on this same boot.
+          # ngdpbase.favicon-path and ngdpbase.front-page would never arrive.
+          # This sets ONLY those two keys: ngdpbase.favicon-path only when it
+          # is absent, and ngdpbase.front-page only when it is absent or still
+          # the ngdpbase default "Welcome". Every other setting (including
+          # edits made in /admin/configuration) is kept, and a front page an
+          # admin chose later is left alone. The file is rewritten only when
+          # something changed. ngdpbase reads the custom config at start, so
+          # the keys are live on this same boot.
           image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           command:
             - node
@@ -73,13 +77,25 @@ spec:
               const f = '/app/fast/config/app-custom-config.json';
               if (!fs.existsSync(f)) { console.log(f + ' missing - nothing to do'); process.exit(0); }
               const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
-              if (Object.prototype.hasOwnProperty.call(cfg, 'ngdpbase.favicon-path')) {
+              const has = (k) => Object.prototype.hasOwnProperty.call(cfg, k);
+              let changed = false;
+              if (has('ngdpbase.favicon-path')) {
                 console.log('ngdpbase.favicon-path already set to ' + JSON.stringify(cfg['ngdpbase.favicon-path']) + ' - leaving it alone');
               } else {
                 cfg['ngdpbase.favicon-path'] = '/favicon.svg';
+                changed = true;
+                console.log('added ngdpbase.favicon-path=/favicon.svg');
+              }
+              if (!has('ngdpbase.front-page') || cfg['ngdpbase.front-page'] === 'Welcome') {
+                cfg['ngdpbase.front-page'] = 'Grandpa of the Future';
+                changed = true;
+                console.log('set ngdpbase.front-page=Grandpa of the Future');
+              } else {
+                console.log('ngdpbase.front-page already set to ' + JSON.stringify(cfg['ngdpbase.front-page']) + ' - leaving it alone');
+              }
+              if (changed) {
                 // Rewrite in place so the file keeps its owner and mode.
                 fs.writeFileSync(f, JSON.stringify(cfg, null, 2) + String.fromCharCode(10));
-                console.log('added ngdpbase.favicon-path=/favicon.svg');
               }
           volumeMounts:
             - name: fast

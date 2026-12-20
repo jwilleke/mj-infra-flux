@@ -1,0 +1,5 @@
+# Flux's source-controller leaves some files out of the repository artifact by
+# default, including *.png. configMapGenerator needs this branding file, so
+# re-include it (a negated pattern overrides the default exclusion).
+# Without this the apps Kustomization fails to build (after mj-infra-flux#339).
+!apps/production/grandpaoffuture/branding/apple-touch-icon.png
