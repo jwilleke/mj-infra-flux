@@ -121,7 +121,7 @@ The values are read as environment variables at start. After changing one, run `
 2. Merge the PR. Flux creates the namespace, seeds storage and starts the pod.
 3. Add the Cloudflare Tunnel route (table above).
 4. Sign in at `https://grandpaoffuture.com/login` as `admin` with the OpenBao `admin-password`. Optionally change the display name to Jim.
-5. Mint the agent ingest token: Profile -> __My tokens and devices__ -> mint a token with the `page-create` and `page-edit` scopes, then give it to the agent as `NGDP_API_TOKEN` for `POST /api/page/ingest`. Agent tokens are short-lived by design: `ngdpbase.auth.agent-token.max-ttl-hours` defaults to 24, and a token can be extended up to that ceiling. Raise `max-ttl-hours` in the site config if the agent should hold a longer-lived token.
+5. Mint the agent ingest token: Profile -> __My tokens and devices__ -> mint a token with the `page-create` and `page-edit` scopes, then give it to the agent as `NGDP_API_TOKEN` for `POST /api/page/ingest`. Agent tokens are short-lived by design: `ngdpbase.auth.agent-token.max-ttl-hours` defaults to 24, and a token can be extended up to that ceiling. This site raises it to 90 days: `ngdpbase.auth.agent-token.max-ttl-hours: 2160` (Jim, 2026-12-21). `seed-config` never rewrites an existing file, so the live `/app/fast/config/app-custom-config.json` was edited to match on 2026-12-21.
 6. The front page is `Grandpa of the Future` (`ngdpbase.front-page`); change it in `/admin/configuration` if wanted.
 
 ## Auto-update
