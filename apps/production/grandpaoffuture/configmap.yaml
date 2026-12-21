@@ -27,7 +27,12 @@ data:
       "ngdpbase.auth.agent-token.enabled": true,
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
-      "ngdpbase.session.sameSite": "lax"
+      "ngdpbase.session.sameSite": "lax",
+      "ngdpbase.backup.directory": "/archive/backup-wikis/grandpaoffuture",
+      "ngdpbase.backup.auto-backup": true,
+      "ngdpbase.backup.auto-backup-days": "daily",
+      "ngdpbase.backup.auto-backup-time": "02:00",
+      "ngdpbase.backup.max-backups": 10
     }
 
   # The install's anchor Organization (ngdpbase#1027). Without it no role is
