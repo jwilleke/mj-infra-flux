@@ -10,6 +10,14 @@ data:
   # writes this file) are kept across restarts and image bumps.
   #
   # ngdpbase config files use flat dotted keys, never nested objects.
+  #
+  # The Authentik settings (ngdpbase.auth.oidc.providers and
+  # ngdpbase.auth.authentik-bearer.*) are NOT seeded here: they carry the
+  # Authentik client IDs, which live in OpenBao. The "apply-authentik-config"
+  # init container adds them right after seeding, reading the client IDs from
+  # the grandpaoffuture-secrets Secret.
+  # That includes "trust-mfa": true on the authentik provider entry, which the
+  # init container also sets on an existing entry when it is missing or false.
   app-custom-config.json: |
     {
       "_comment": "Seeded on first boot from the grandpaoffuture-seed ConfigMap (mj-infra-flux apps/production/grandpaoffuture). Edit here or in /admin/configuration afterwards.",
@@ -25,6 +33,7 @@ data:
       "ngdpbase.auth.magic-link.enabled": false,
       "ngdpbase.auth.magic-link.auto-provision": false,
       "ngdpbase.auth.agent-token.enabled": true,
+      "ngdpbase.auth.agent-token.max-ttl-hours": 2160,
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
       "ngdpbase.session.sameSite": "lax",
@@ -32,7 +41,10 @@ data:
       "ngdpbase.backup.auto-backup": true,
       "ngdpbase.backup.auto-backup-days": "daily",
       "ngdpbase.backup.auto-backup-time": "02:00",
-      "ngdpbase.backup.max-backups": 10
+      "ngdpbase.backup.max-backups": 10,
+      "ngdpbase.security.egress.allowed-ranges": [
+        "192.168.68.0/24"
+      ]
     }
 
   # The install's anchor Organization (ngdpbase#1027). Without it no role is
