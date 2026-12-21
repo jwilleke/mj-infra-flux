@@ -25,6 +25,7 @@ data:
       "ngdpbase.auth.magic-link.enabled": false,
       "ngdpbase.auth.magic-link.auto-provision": false,
       "ngdpbase.auth.agent-token.enabled": true,
+      "ngdpbase.auth.agent-token.max-ttl-hours": 2160,
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
       "ngdpbase.session.sameSite": "lax"
