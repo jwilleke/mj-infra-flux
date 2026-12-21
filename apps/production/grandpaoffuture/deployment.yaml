@@ -21,6 +21,14 @@ spec:
     spec:
       securityContext:
         fsGroup: 1000
+      # Alpine musl + k8s default ndots:5 breaks getaddrinfo for external
+      # hostnames (search-list expansion misfires), so this pod could not
+      # resolve auth.nerdsbythehour.com. ndots:1 makes any name with at least
+      # one dot resolve as absolute first. Same workaround as geohazardwatch.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       initContainers:
         - name: wait-for-data
           image: busybox:1.36
@@ -100,6 +108,62 @@ spec:
           volumeMounts:
             - name: fast
               mountPath: /app/fast
+        - name: apply-authentik-config
+          # Authentik sign-in (OIDC) and Authentik API bearer tokens, bound to
+          # the Authentik group "family". The seed-config init container never
+          # touches an existing app-custom-config.json, so on this
+          # already-running site these keys would never arrive from the seed.
+          # This adds ONLY keys that are absent, so a value an admin changed in
+          # /admin/configuration is kept. The file is rewritten in place
+          # (keeping owner and mode) only when something was added. ngdpbase
+          # reads the custom config at start, so the keys are live on this
+          # same boot. The OIDC client secret is never written here: the
+          # config names it as $AUTHENTIK_OIDC_CLIENT_SECRET, which comes from
+          # the grandpaoffuture-secrets Secret (OpenBao).
+          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          command:
+            - node
+            - -e
+            - |
+              const fs = require('fs');
+              const f = '/app/fast/config/app-custom-config.json';
+              if (!fs.existsSync(f)) { console.log(f + ' missing - nothing to do'); process.exit(0); }
+              const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+              const want = {
+                "ngdpbase.auth.oidc.providers": {
+                  "authentik": {
+                    "issuer": "https://auth.nerdsbythehour.com/application/o/grandpaoffuture/",
+                    "client-id": "t0EqvtsMXnePEpViRhR3C3c7Ke41SWs4DgePYqaj",
+                    "client-secret": "$AUTHENTIK_OIDC_CLIENT_SECRET",
+                    "display-name": "Shared family sign-in",
+                    "enabled": true,
+                    "icon": "https://cdn.nerdsbythehour.com/icons-logos/nerdsbythehour.com/nerd-favicon.png"
+                  }
+                },
+                "ngdpbase.auth.authentik-bearer.enabled": true,
+                "ngdpbase.auth.authentik-bearer.issuer": "https://auth.nerdsbythehour.com/application/o/ngdpbase/",
+                "ngdpbase.auth.authentik-bearer.jwks-url": "https://auth.nerdsbythehour.com/application/o/ngdpbase/jwks/",
+                "ngdpbase.auth.authentik-bearer.audience": "kvBwSzZ2P2X0UqGXfrQ8JxBKKn3uOSDcRQaI2QBE",
+                "ngdpbase.security.egress.allowed-ranges": [
+                  "192.168.68.0/24"
+                ]
+              };
+              let changed = false;
+              for (const [k, v] of Object.entries(want)) {
+                if (Object.prototype.hasOwnProperty.call(cfg, k)) {
+                  console.log(k + ' already set - leaving it alone');
+                } else {
+                  cfg[k] = v;
+                  changed = true;
+                  console.log('added ' + k);
+                }
+              }
+              if (changed) {
+                fs.writeFileSync(f, JSON.stringify(cfg, null, 2) + String.fromCharCode(10));
+              }
+          volumeMounts:
+            - name: fast
+              mountPath: /app/fast
       containers:
         - name: grandpaoffuture
           # Stock ngdpbase image, no add-ons (mj-infra-flux#333).
@@ -147,6 +211,17 @@ spec:
                 secretKeyRef:
                   name: grandpaoffuture-secrets
                   key: session-secret
+                  optional: true
+            # OIDC client secret of the Authentik provider "grandpaoffuture
+            # sign-in", named by "$AUTHENTIK_OIDC_CLIENT_SECRET" in
+            # ngdpbase.auth.oidc.providers. Optional so the pod still starts
+            # if the key is missing; ngdpbase then logs that the provider is
+            # not registered.
+            - name: AUTHENTIK_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-secrets
+                  key: authentik-oidc-client-secret
                   optional: true
           volumeMounts:
             - name: data

@@ -27,7 +27,24 @@ data:
       "ngdpbase.auth.agent-token.enabled": true,
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
-      "ngdpbase.session.sameSite": "lax"
+      "ngdpbase.session.sameSite": "lax",
+      "ngdpbase.auth.oidc.providers": {
+        "authentik": {
+          "issuer": "https://auth.nerdsbythehour.com/application/o/grandpaoffuture/",
+          "client-id": "t0EqvtsMXnePEpViRhR3C3c7Ke41SWs4DgePYqaj",
+          "client-secret": "$AUTHENTIK_OIDC_CLIENT_SECRET",
+          "display-name": "Shared family sign-in",
+          "enabled": true,
+          "icon": "https://cdn.nerdsbythehour.com/icons-logos/nerdsbythehour.com/nerd-favicon.png"
+        }
+      },
+      "ngdpbase.auth.authentik-bearer.enabled": true,
+      "ngdpbase.auth.authentik-bearer.issuer": "https://auth.nerdsbythehour.com/application/o/ngdpbase/",
+      "ngdpbase.auth.authentik-bearer.jwks-url": "https://auth.nerdsbythehour.com/application/o/ngdpbase/jwks/",
+      "ngdpbase.auth.authentik-bearer.audience": "kvBwSzZ2P2X0UqGXfrQ8JxBKKn3uOSDcRQaI2QBE",
+      "ngdpbase.security.egress.allowed-ranges": [
+        "192.168.68.0/24"
+      ]
     }
 
   # The install's anchor Organization (ngdpbase#1027). Without it no role is
