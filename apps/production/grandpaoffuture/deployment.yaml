@@ -119,7 +119,8 @@ spec:
           # reads the custom config at start, so the keys are live on this
           # same boot. The OIDC client secret is never written here: the
           # config names it as $AUTHENTIK_OIDC_CLIENT_SECRET, which comes from
-          # the grandpaoffuture-secrets Secret (OpenBao).
+          # the grandpaoffuture-secrets Secret (OpenBao). The OIDC client ID
+          # and the bearer audience are read from the same Secret through env.
           image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           command:
             - node
@@ -129,25 +130,40 @@ spec:
               const f = '/app/fast/config/app-custom-config.json';
               if (!fs.existsSync(f)) { console.log(f + ' missing - nothing to do'); process.exit(0); }
               const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+              // The Authentik client IDs come from OpenBao through the
+              // grandpaoffuture-secrets Secret (env below), never from git.
+              // Without them the Authentik keys are not added, so a later
+              // boot can still add them once the Secret has the keys.
+              const oidcClientId = process.env.AUTHENTIK_OIDC_CLIENT_ID || '';
+              const bearerAudience = process.env.AUTHENTIK_BEARER_AUDIENCE || '';
               const want = {
-                "ngdpbase.auth.oidc.providers": {
-                  "authentik": {
-                    "issuer": "https://auth.nerdsbythehour.com/application/o/grandpaoffuture/",
-                    "client-id": "t0EqvtsMXnePEpViRhR3C3c7Ke41SWs4DgePYqaj",
-                    "client-secret": "$AUTHENTIK_OIDC_CLIENT_SECRET",
-                    "display-name": "Shared family sign-in",
-                    "enabled": true,
-                    "icon": "https://cdn.nerdsbythehour.com/icons-logos/nerdsbythehour.com/nerd-favicon.png"
-                  }
-                },
-                "ngdpbase.auth.authentik-bearer.enabled": true,
-                "ngdpbase.auth.authentik-bearer.issuer": "https://auth.nerdsbythehour.com/application/o/ngdpbase/",
-                "ngdpbase.auth.authentik-bearer.jwks-url": "https://auth.nerdsbythehour.com/application/o/ngdpbase/jwks/",
-                "ngdpbase.auth.authentik-bearer.audience": "kvBwSzZ2P2X0UqGXfrQ8JxBKKn3uOSDcRQaI2QBE",
                 "ngdpbase.security.egress.allowed-ranges": [
                   "192.168.68.0/24"
                 ]
               };
+              if (oidcClientId) {
+                want["ngdpbase.auth.oidc.providers"] = {
+                  "authentik": {
+                    "issuer": "https://auth.nerdsbythehour.com/application/o/grandpaoffuture/",
+                    "client-id": oidcClientId,
+                    "client-secret": "$AUTHENTIK_OIDC_CLIENT_SECRET",
+                    "display-name": "Shared family sign-in",
+                    "enabled": true,
+                    "icon": "https://cdn.nerdsbythehour.com/icons-logos/nerdsbythehour.com/nerd-favicon.png",
+                    "trust-mfa": true
+                  }
+                };
+              } else {
+                console.log('AUTHENTIK_OIDC_CLIENT_ID not set - not adding ngdpbase.auth.oidc.providers');
+              }
+              if (bearerAudience) {
+                want["ngdpbase.auth.authentik-bearer.enabled"] = true;
+                want["ngdpbase.auth.authentik-bearer.issuer"] = "https://auth.nerdsbythehour.com/application/o/ngdpbase/";
+                want["ngdpbase.auth.authentik-bearer.jwks-url"] = "https://auth.nerdsbythehour.com/application/o/ngdpbase/jwks/";
+                want["ngdpbase.auth.authentik-bearer.audience"] = bearerAudience;
+              } else {
+                console.log('AUTHENTIK_BEARER_AUDIENCE not set - not adding ngdpbase.auth.authentik-bearer.*');
+              }
               let changed = false;
               for (const [k, v] of Object.entries(want)) {
                 if (Object.prototype.hasOwnProperty.call(cfg, k)) {
@@ -158,9 +174,44 @@ spec:
                   console.log('added ' + k);
                 }
               }
+              // Jim asked that an Authentik sign-in count Authentik's own
+              // second factor (trust-mfa, ngdpbase#1633). The providers key is
+              // left alone above when it already exists, so set trust-mfa on
+              // the existing authentik entry when it is missing or not true.
+              const providers = cfg["ngdpbase.auth.oidc.providers"];
+              const ak = providers && typeof providers === 'object' ? providers.authentik : undefined;
+              if (ak && typeof ak === 'object') {
+                if (!ak["client-id"] && oidcClientId) {
+                  ak["client-id"] = oidcClientId;
+                  changed = true;
+                  console.log('set ngdpbase.auth.oidc.providers.authentik client-id from AUTHENTIK_OIDC_CLIENT_ID');
+                }
+                if (ak["trust-mfa"] !== true) {
+                  ak["trust-mfa"] = true;
+                  changed = true;
+                  console.log('set ngdpbase.auth.oidc.providers.authentik trust-mfa=true');
+                } else {
+                  console.log('ngdpbase.auth.oidc.providers.authentik trust-mfa already true');
+                }
+              }
               if (changed) {
                 fs.writeFileSync(f, JSON.stringify(cfg, null, 2) + String.fromCharCode(10));
               }
+          env:
+            # Client ID of the Authentik OIDC provider "grandpaoffuture sign-in".
+            - name: AUTHENTIK_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-secrets
+                  key: authentik-oidc-client-id
+                  optional: true
+            # Client ID (= audience) of the shared Authentik "ngdpbase" provider.
+            - name: AUTHENTIK_BEARER_AUDIENCE
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-secrets
+                  key: authentik-bearer-audience
+                  optional: true
           volumeMounts:
             - name: fast
               mountPath: /app/fast

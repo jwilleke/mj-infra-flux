@@ -10,6 +10,14 @@ data:
   # writes this file) are kept across restarts and image bumps.
   #
   # ngdpbase config files use flat dotted keys, never nested objects.
+  #
+  # The Authentik settings (ngdpbase.auth.oidc.providers and
+  # ngdpbase.auth.authentik-bearer.*) are NOT seeded here: they carry the
+  # Authentik client IDs, which live in OpenBao. The "apply-authentik-config"
+  # init container adds them right after seeding, reading the client IDs from
+  # the grandpaoffuture-secrets Secret.
+  # That includes "trust-mfa": true on the authentik provider entry, which the
+  # init container also sets on an existing entry when it is missing or false.
   app-custom-config.json: |
     {
       "_comment": "Seeded on first boot from the grandpaoffuture-seed ConfigMap (mj-infra-flux apps/production/grandpaoffuture). Edit here or in /admin/configuration afterwards.",
@@ -29,20 +37,6 @@ data:
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
       "ngdpbase.session.sameSite": "lax",
-      "ngdpbase.auth.oidc.providers": {
-        "authentik": {
-          "issuer": "https://auth.nerdsbythehour.com/application/o/grandpaoffuture/",
-          "client-id": "t0EqvtsMXnePEpViRhR3C3c7Ke41SWs4DgePYqaj",
-          "client-secret": "$AUTHENTIK_OIDC_CLIENT_SECRET",
-          "display-name": "Shared family sign-in",
-          "enabled": true,
-          "icon": "https://cdn.nerdsbythehour.com/icons-logos/nerdsbythehour.com/nerd-favicon.png"
-        }
-      },
-      "ngdpbase.auth.authentik-bearer.enabled": true,
-      "ngdpbase.auth.authentik-bearer.issuer": "https://auth.nerdsbythehour.com/application/o/ngdpbase/",
-      "ngdpbase.auth.authentik-bearer.jwks-url": "https://auth.nerdsbythehour.com/application/o/ngdpbase/jwks/",
-      "ngdpbase.auth.authentik-bearer.audience": "kvBwSzZ2P2X0UqGXfrQ8JxBKKn3uOSDcRQaI2QBE",
       "ngdpbase.security.egress.allowed-ranges": [
         "192.168.68.0/24"
       ]
