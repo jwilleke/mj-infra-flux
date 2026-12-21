@@ -95,10 +95,23 @@ __Create the OpenBao secret BEFORE merging the PR that adds this app.__ `admin-p
 |---|---|
 | `admin-password` | Password for the bootstrap `admin` account, applied on the first boot only. Required. |
 | `session-secret` | Session secret (optional in the Deployment; set it anyway). Random, at least 32 characters. |
+| `authentik-oidc-client-secret` | Client secret of the Authentik OIDC provider `grandpaoffuture sign-in` (optional in the Deployment). |
 
 ```bash
 bao kv put kv/apps/grandpaoffuture/grandpaoffuture-secrets admin-password='<strong-password>' session-secret="$(openssl rand -hex 32)"
 ```
+
+### Authentik sign-in and API tokens
+
+Jim chose to sign in to this site with Authentik as well (option C): both the interactive OIDC sign-in and Authentik API bearer tokens (JWTs), the same pair `jimstest` uses.
+
+- __Authentik__: OAuth2/OIDC provider `grandpaoffuture sign-in` (confidential, authorization code, implicit consent, same signing key and `openid email profile` scopes as `jimstest sign-in`), redirect URI `https://grandpaoffuture.com/auth/oauth/authentik/callback`. Application `grandpaoffuture` ("Grandpa of the Future"), bound to the Authentik group `family`. Its Library launch URL is `https://grandpaoffuture.com/login` for now; it moves to the GET start route once [ngdpbase#2941](https://github.com/jwilleke/ngdpbase/issues/2941) ships.
+- __Site config__: `ngdpbase.auth.oidc.providers.authentik` (issuer `https://auth.nerdsbythehour.com/application/o/grandpaoffuture/`, client secret only as the env reference `$AUTHENTIK_OIDC_CLIENT_SECRET`), `ngdpbase.auth.authentik-bearer.*` pointing at the shared Authentik `ngdpbase` provider (issuer, JWKS URL and audience as on `jimstest`), and `ngdpbase.security.egress.allowed-ranges: ["192.168.68.0/24"]`, because ngdpbase's outbound guard blocks LAN addresses unless allowed and Authentik resolves to `192.168.68.71`.
+- __Existing site__: the seed never rewrites an existing `app-custom-config.json`, so the `apply-authentik-config` init container adds these keys when they are absent and leaves any value already set alone.
+- __DNS__: the pod sets `dnsConfig` `ndots: 1`; with the default `ndots: 5` the Alpine image could not resolve `auth.nerdsbythehour.com`.
+- __Secret__: `authentik-oidc-client-secret` in OpenBao `kv/apps/grandpaoffuture/grandpaoffuture-secrets`, synced to Secret key `authentik-oidc-client-secret` and exposed as `AUTHENTIK_OIDC_CLIENT_SECRET` (optional).
+- __LAN/VPN only__: `auth.nerdsbythehour.com` is not on the Cloudflare Tunnel, so Authentik sign-in only works from the LAN or VPN. The site's own `/login` (password and passkey) is still reachable from the internet through the tunnel; nothing here restricts it.
+- __First OIDC sign-in__: an Authentik identity signs in only after it is connected to an account. The first time, sign in with the passkey, then connect Authentik under Profile -> Sign-in methods -> Connect. `/admin` needs AAL2; an OIDC sign-in is AAL1 unless the provider's `trust-mfa` is set, so an admin is asked for the passkey as a second step or has to step up.
 
 The values are read as environment variables at start. After changing one, run `kubectl -n grandpaoffuture rollout restart deployment/grandpaoffuture`. Changing `admin-password` later does __not__ change the existing `admin` password; change that in the UI.
 
