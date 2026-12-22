@@ -215,6 +215,65 @@ spec:
           volumeMounts:
             - name: fast
               mountPath: /app/fast
+        - name: apply-backup-config
+          # Backups go to the Tank "archive" share, mounted on deby at
+          # /mnt/tank/archive and handed to this pod as ONLY this site's own
+          # folder, /archive/backup-wikis/grandpaoffuture (hostPath type Directory, so
+          # the pod will not start if the share is not mounted). The seed (if
+          # any) never touches an existing app-custom-config.json, so this
+          # idempotent init container sets the backup keys on every start:
+          # directory, daily auto-backup, and keep the last 10. It checks that
+          # the backup folder is present, refuses to change anything if the
+          # file is not valid JSON, and rewrites the file in place (keeping
+          # owner and mode) only when a value differs. ngdpbase reads the
+          # custom config at start, so the keys are live on this same boot.
+          image: ghcr.io/jwilleke/ngdpbase:5.60.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          command:
+            - node
+            - -e
+            - |
+              const fs = require('fs');
+              const dir = '/archive/backup-wikis/grandpaoffuture';
+              const f = '/app/fast/config/app-custom-config.json';
+              if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+                console.error(dir + ' is not present - refusing to point backups there');
+                process.exit(1);
+              }
+              if (!fs.existsSync(f)) { console.log(f + ' missing - nothing to do'); process.exit(0); }
+              const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+              const want = {
+                'ngdpbase.backup.directory': dir,
+                'ngdpbase.backup.auto-backup': true,
+                'ngdpbase.backup.auto-backup-days': 'daily',
+                'ngdpbase.backup.max-backups': 10,
+              };
+              let changed = false;
+              for (const [k, v] of Object.entries(want)) {
+                if (cfg[k] === v) {
+                  console.log(k + ' already ' + JSON.stringify(v));
+                } else {
+                  console.log('set ' + k + '=' + JSON.stringify(v) + ' (was ' + JSON.stringify(cfg[k]) + ')');
+                  cfg[k] = v;
+                  changed = true;
+                }
+              }
+              if (!Object.prototype.hasOwnProperty.call(cfg, 'ngdpbase.backup.auto-backup-time')) {
+                cfg['ngdpbase.backup.auto-backup-time'] = '02:00';
+                changed = true;
+                console.log('set ngdpbase.backup.auto-backup-time=02:00');
+              }
+              if (changed) {
+                fs.writeFileSync(f, JSON.stringify(cfg, null, 2) + String.fromCharCode(10));
+                console.log('updated ' + f);
+              } else {
+                console.log('backup settings already current');
+              }
+          volumeMounts:
+            - name: fast
+              mountPath: /app/fast
+            - name: archive-backup
+              mountPath: /archive/backup-wikis/grandpaoffuture
+              readOnly: true
       containers:
         - name: grandpaoffuture
           # Stock ngdpbase image, no add-ons (mj-infra-flux#333).
@@ -280,6 +339,9 @@ spec:
               mountPropagation: HostToContainer
             - name: fast
               mountPath: /app/fast
+            - name: archive-backup
+              mountPath: /archive/backup-wikis/grandpaoffuture
+              mountPropagation: HostToContainer
             # The anchor Organization (ngdpbase#1027), read from
             # ngdpbase.application.organization.storagedir (FAST_STORAGE).
             - name: seed
@@ -337,6 +399,14 @@ spec:
           hostPath:
             path: /mnt/local-k3s-data/grandpaoffuture
             type: DirectoryOrCreate
+        # This site's own folder on the Tank "archive" share (deby mounts the
+        # share at /mnt/tank/archive via mnt-tank-archive.mount). Only this
+        # folder is mounted, so sites cannot see each other's backups.
+        # type: Directory: fail loudly if the share is not mounted.
+        - name: archive-backup
+          hostPath:
+            path: /mnt/tank/archive/backup-wikis/grandpaoffuture
+            type: Directory
         - name: seed
           configMap:
             name: grandpaoffuture-seed

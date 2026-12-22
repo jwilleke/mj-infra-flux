@@ -37,6 +37,11 @@ data:
       "ngdpbase.user.security.defaultpassword": "$NGDPBASE_ADMIN_PASSWORD",
       "ngdpbase.session.secure": true,
       "ngdpbase.session.sameSite": "lax",
+      "ngdpbase.backup.directory": "/archive/backup-wikis/grandpaoffuture",
+      "ngdpbase.backup.auto-backup": true,
+      "ngdpbase.backup.auto-backup-days": "daily",
+      "ngdpbase.backup.auto-backup-time": "02:00",
+      "ngdpbase.backup.max-backups": 10,
       "ngdpbase.security.egress.allowed-ranges": [
         "192.168.68.0/24"
       ]
