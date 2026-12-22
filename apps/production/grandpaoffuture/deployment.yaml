@@ -227,7 +227,7 @@ spec:
           # file is not valid JSON, and rewrites the file in place (keeping
           # owner and mode) only when a value differs. ngdpbase reads the
           # custom config at start, so the keys are live on this same boot.
-          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.60.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           command:
             - node
             - -e
