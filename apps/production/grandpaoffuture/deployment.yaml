@@ -76,7 +76,7 @@ spec:
           # admin chose later is left alone. The file is rewritten only when
           # something changed. ngdpbase reads the custom config at start, so
           # the keys are live on this same boot.
-          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.60.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           command:
             - node
             - -e
@@ -121,7 +121,7 @@ spec:
           # config names it as $AUTHENTIK_OIDC_CLIENT_SECRET, which comes from
           # the grandpaoffuture-secrets Secret (OpenBao). The OIDC client ID
           # and the bearer audience are read from the same Secret through env.
-          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.60.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           command:
             - node
             - -e
@@ -218,7 +218,7 @@ spec:
       containers:
         - name: grandpaoffuture
           # Stock ngdpbase image, no add-ons (mj-infra-flux#333).
-          image: ghcr.io/jwilleke/ngdpbase:5.58.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.60.0 # {"$imagepolicy": "flux-system:grandpaoffuture-ngdpbase"}
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
