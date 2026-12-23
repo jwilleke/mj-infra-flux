@@ -22,6 +22,8 @@ scrape_configs:
           - https://demo-relay.yourphr.org
           # ngdpbase public demo (public, no Authentik, Cloudflare Tunnel) — ngdpbase#1026
           - https://ngdpbase-demo.nerdsbythehour.com
+          # GrandpaOfFuture public ngdpbase site (public, Cloudflare Tunnel), mj-infra-flux#357
+          - https://grandpaoffuture.com
           # Supporting services
           - https://cdn.nerdsbythehour.com
           # Excluded: traefik (internal), jimsmcp (internal — use the
@@ -48,7 +50,7 @@ scrape_configs:
       # CMS demo, mj-infra-flux#147) — extend this alternation if a public
       # app ever lands on a third domain.
       - source_labels: [__param_target]
-        regex: "https://([^.]+)\\.(nerdsbythehour\\.com|yourphr\\.org).*"
+        regex: "https://([^.]+)\\.(nerdsbythehour\\.com|yourphr\\.org|grandpaoffuture\\.com).*"
         replacement: "${1}"
         target_label: service
       # Point to blackbox exporter

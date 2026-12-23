@@ -1,0 +1,107 @@
+# GrandpaOfFuture (Limits Off) social-metrics exporter (mj-infra-flux#357).
+# Polls the Postiz Public API every 15 min and serves gof_* metrics on :9108.
+# The script is mounted read-only from the generated ConfigMap, so no custom
+# image is built. Scraped by the "kubernetes-pods" job via the pod annotations.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grandpaoffuture-social-exporter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.jimwilleke.com/name: grandpaoffuture-social-exporter
+  template:
+    metadata:
+      labels:
+        app.jimwilleke.com/name: grandpaoffuture-social-exporter
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9108"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: grandpaoffuture-social-exporter
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+          command: ["python3", "/app/grandpaoffuture-social-exporter.py"]
+          ports:
+            - name: metrics
+              containerPort: 9108
+              protocol: TCP
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: POSTIZ_BASE_URL
+              value: "https://postiz.nerdsbythehour.com/api/public/v1"
+            - name: POSTIZ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: grandpaoffuture-social-exporter
+                  key: POSTIZ_API_KEY
+            - name: YOUTUBE_INTEGRATION_ID
+              value: "cmxvrwc640001ni7m6m82vgyy"
+            - name: X_INTEGRATION_ID
+              value: "cmxvsl15m0001ky7szsdc9ymz"
+            - name: POLL_INTERVAL_SECONDS
+              value: "900"
+            - name: LISTEN_PORT
+              value: "9108"
+            - name: LOOKBACK_DAYS
+              value: "30"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 60
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: app
+          configMap:
+            name: grandpaoffuture-social-exporter-script
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grandpaoffuture-social-exporter
+  labels:
+    app.jimwilleke.com/name: grandpaoffuture-social-exporter
+spec:
+  type: ClusterIP
+  selector:
+    app.jimwilleke.com/name: grandpaoffuture-social-exporter
+  ports:
+    - name: metrics
+      port: 9108
+      targetPort: metrics
+      protocol: TCP
