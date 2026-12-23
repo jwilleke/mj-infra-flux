@@ -23,6 +23,7 @@ configMapGenerator:
       - config/dashboards/deby-host-errors.json
       - config/dashboards/env-health-noc.json
       - config/dashboards/k3s-cluster-errors.json
+      - config/dashboards/grandpaoffuture.json
 
 labels:
   - pairs:

@@ -13,6 +13,8 @@ resources:
   - ./node-exporter
   # 04:45 ET five-line infra status for the morning briefing (deby#69)
   - ./briefing-status
+  # GrandpaOfFuture (Limits Off) social metrics from Postiz for Grafana (mj-infra-flux#357)
+  - ./grandpaoffuture-social-exporter
 
 namespace: monitoring
 
