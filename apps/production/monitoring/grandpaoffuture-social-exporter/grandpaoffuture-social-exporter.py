@@ -267,11 +267,12 @@ class State:
             if ok:
                 self.last_success = time.time()
                 self.data_text = m.render()
-            elif m.families and not self.data_text:
-                self.data_text = m.render()
-            elif m.families and ok is False:
-                # Partial success: publish what we got rather than going stale silently.
-                self.data_text = m.render()
+            # Failed or partial poll: keep the last good snapshot (posts_seen,
+            # post_metric and channel series) instead of replacing it with the
+            # zeros/gaps of the failed poll. Before the first success nothing
+            # is published, so a failure never shows up as posts_seen 0.
+            # gof_collector_up and gof_collector_errors_total above still
+            # report the failure.
         log.info("poll finished: ok=%s errors=%d", ok, errors)
 
     def render(self):

@@ -24,6 +24,15 @@ spec:
     spec:
       serviceAccountName: grandpaoffuture-social-exporter
       automountServiceAccountToken: false
+      # Alpine musl + k8s default ndots:5 breaks getaddrinfo for external
+      # hostnames: postiz.nerdsbythehour.com (2 dots) is first tried as
+      # postiz.nerdsbythehour.com.nerdsbythehour.com, which returns NODATA, and
+      # musl stops with EAI_NONAME ("[Errno -5] Name has no usable address").
+      # ndots:2 makes a name with two or more dots resolve as absolute first.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
