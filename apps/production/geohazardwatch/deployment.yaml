@@ -62,7 +62,7 @@ spec:
           # file is not valid JSON, and rewrites the file in place (keeping
           # owner and mode) only when a value differs. ngdpbase reads the
           # custom config at start, so the keys are live on this same boot.
-          image: ghcr.io/jwilleke/ngdpbase:5.56.0 # {"$imagepolicy": "flux-system:geohazardwatch-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.64.0 # {"$imagepolicy": "flux-system:geohazardwatch-ngdpbase"}
           command:
             - node
             - -e
@@ -115,7 +115,7 @@ spec:
           # in the image: core installs it at start from ngdpbase.addons.install
           # in /app/fast/config/app-custom-config.json (FAST_STORAGE, never YAML)
           # into /app/fast/addons/geohazardwatch, provenance-checked.
-          image: ghcr.io/jwilleke/ngdpbase:5.56.0 # {"$imagepolicy": "flux-system:geohazardwatch-ngdpbase"}
+          image: ghcr.io/jwilleke/ngdpbase:5.64.0 # {"$imagepolicy": "flux-system:geohazardwatch-ngdpbase"}
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

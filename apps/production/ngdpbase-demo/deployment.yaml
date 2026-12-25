@@ -39,7 +39,7 @@ spec:
           # file is not valid JSON, and rewrites the file in place (keeping
           # owner and mode) only when a value differs. ngdpbase reads the
           # custom config at start, so the keys are live on this same boot.
-          image: ghcr.io/jwilleke/ngdpbase:5.56.0 # {"$imagepolicy": "flux-system:ngdpbase-demo"}
+          image: ghcr.io/jwilleke/ngdpbase:5.64.0 # {"$imagepolicy": "flux-system:ngdpbase-demo"}
           command:
             - node
             - -e
@@ -91,7 +91,7 @@ spec:
           # Public, throwaway demo of stock ngdpbase — no addons, no real data.
           # Unlike geohazardwatch this runs the base image directly, so it
           # tracks ngdpbase releases with no intermediate build.
-          image: ghcr.io/jwilleke/ngdpbase:5.56.0 # {"$imagepolicy": "flux-system:ngdpbase-demo"}
+          image: ghcr.io/jwilleke/ngdpbase:5.64.0 # {"$imagepolicy": "flux-system:ngdpbase-demo"}
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
