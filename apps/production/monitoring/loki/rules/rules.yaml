@@ -110,6 +110,29 @@ groups:
               {source="k3s", namespace="{{ $labels.namespace }}", log_level="error"}
 
   # ───────────────────────────────────────────────────────────────
+  # Postiz Temporal workers (mj-infra-flux#371). After the 2026-12-27 reboot
+  # the orchestrator failed to connect to Temporal and never retried; the
+  # frontend stayed up, so nothing alerted while scheduled posts stalled.
+  # The liveness probe now restarts the container when task queue "main"
+  # has no pollers; this alert reports it if that happens again.
+  # ───────────────────────────────────────────────────────────────
+  - name: postiz_workers
+    interval: 1m
+    rules:
+      - alert: PostizTemporalWorkerConnectionFailed
+        expr: 'sum(count_over_time({source="k3s", namespace="postiz", container="postiz"} |= "Failed to create worker connection"[15m])) > 0'
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postiz orchestrator failed to connect its Temporal workers"
+          description: |
+            The Postiz orchestrator logged "Failed to create worker connection".
+            It does not retry, so scheduled posts stall until the container
+            restarts. Check the pollers:
+              kubectl -n postiz exec deploy/temporal -- temporal task-queue describe --task-queue main --namespace default --address temporal:7233
+              kubectl -n postiz logs deploy/postiz | grep -iE "temporal|worker|liveness"
+
+  # ───────────────────────────────────────────────────────────────
   # Central syslog Phase 3 (jwilleke/deby#20) — LogQL alerts over
   # the UDM Pro CEF stream landed in Loki via Phase 2 (deby#17).
   # Surfaces UniFi events in Grafana /alerting/list alongside the

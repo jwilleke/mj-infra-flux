@@ -28,6 +28,24 @@ Persistent volumes use Retain `hostPath` PVs under `/mnt/local-k3s-data/postiz/`
 | Temporal PostgreSQL | `/mnt/local-k3s-data/postiz/temporal-db` | 10Gi |
 | Temporal Elasticsearch | `/mnt/local-k3s-data/postiz/temporal-es` | 10Gi |
 
+## Startup ordering and worker health (mj-infra-flux#371)
+
+After `deby`'s weekly reboot on 2026-12-27, `postiz` started before `temporal`. The orchestrator could not connect to `temporal:7233`, logged `Failed to create worker connection, returning null`, and never retried. The probes only checked the frontend (`/`), so the pod stayed Ready with 0 pollers on Temporal task queue `main`, and scheduled posts stalled silently.
+
+- __Init container__ `wait-for-dependencies` (same `temporalio/auto-setup` image as `temporal`) holds the Postiz container until `postiz-postgres:5432` and `postiz-redis:6379` accept connections and `temporal operator cluster health` succeeds through `temporal:7233`.
+- __Startup wrapper__ `start-postiz.sh` (ConfigMap `postiz-startup`, mounted at `/opt/postiz-startup`) replaces the image CMD. It starts nginx, the backend and the frontend as before, but starts the orchestrator only after local nginx on `:5000` and `MAIN_URL` both answer with a status below 500. Otherwise, after a restart, workers picked up overdue post workflows seconds before the pod was Ready and ingress routed to it, and media fetches through the public URL failed with 503 (non-retryable). The strategy stays `Recreate` because the uploads and config volumes are `ReadWriteOnce` hostPath volumes.
+- __Liveness probe__ runs `liveness.js`. It fails when nginx on `:5000` stops answering, when the orchestrator is still not running 10 minutes after start, or when the orchestrator runs but task queue `main` has no workflow or activity poller seen in the last 5 minutes. Five failures 30 seconds apart restart the container. If Temporal itself is unreachable the poller check is skipped, so the frontend does not restart-loop while Temporal is down.
+- __Readiness and startup probes__ still check `/`, so the pod becomes Ready and serves media before the orchestrator starts.
+
+The pod template carries a `checksum/postiz-startup` annotation. Update it whenever `postiz-startup-configmap.yaml` changes so the pod rolls.
+
+Check the workers:
+
+```bash
+kubectl -n postiz exec deploy/temporal -- temporal task-queue describe --task-queue main --namespace default --address temporal:7233
+kubectl -n postiz logs deploy/postiz | grep -E "start-postiz|http-ready|liveness"
+```
+
 ## Prerequisites (out of band — complete before merging)
 
 ### 1. OpenBao secret (`kv/apps/postiz/postiz-secret`)
