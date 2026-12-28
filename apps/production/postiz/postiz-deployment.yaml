@@ -16,10 +16,47 @@ spec:
     metadata:
       labels:
         app: postiz
+      annotations:
+        # Roll the pod when the startup/liveness scripts change (mj-infra-flux#371).
+        # Update this hash whenever postiz-startup-configmap.yaml changes.
+        checksum/postiz-startup: "7a8bbd268201"
     spec:
+      # mj-infra-flux#371: after deby's weekly reboot k3s started postiz and
+      # temporal together; the orchestrator got "connection refused" from
+      # temporal:7233, logged "Failed to create worker connection, returning
+      # null" and never retried, while the pod stayed Ready on the frontend
+      # probe. Hold the container until Postgres, Redis and Temporal are up.
+      initContainers:
+        - name: wait-for-dependencies
+          image: temporalio/auto-setup:1.28.1
+          command:
+            - sh
+            - -c
+            - |
+              set -u
+              echo "waiting for postiz-postgres:5432"
+              until nc -z -w 2 postiz-postgres 5432; do sleep 2; done
+              echo "waiting for postiz-redis:6379"
+              until nc -z -w 2 postiz-redis 6379; do sleep 2; done
+              echo "waiting for Temporal cluster health on temporal:7233"
+              until temporal operator cluster health --address temporal:7233 >/dev/null 2>&1; do sleep 3; done
+              echo "dependencies ready"
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
       containers:
         - name: postiz
           image: ghcr.io/gitroomhq/postiz-app:v2.30.0
+          # mj-infra-flux#371: start nginx, backend and frontend as the image
+          # does, but start the orchestrator (Temporal workers) only after
+          # local nginx and the public URL answer. See postiz-startup-configmap.yaml.
+          command:
+            - /bin/bash
+            - /opt/postiz-startup/start-postiz.sh
           envFrom:
             - configMapRef:
                 name: postiz-config
@@ -42,6 +79,9 @@ spec:
               mountPath: /uploads
             - name: config
               mountPath: /config
+            - name: startup
+              mountPath: /opt/postiz-startup
+              readOnly: true
           resources:
             requests:
               cpu: "200m"
@@ -63,12 +103,16 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 5
+          # Checks nginx on :5000 and that Temporal task queue "main" has
+          # fresh workflow and activity pollers, so a wedged or missing
+          # worker restarts the container (mj-infra-flux#371).
           livenessProbe:
-            httpGet:
-              path: /
-              port: 5000
+            exec:
+              command:
+                - node
+                - /opt/postiz-startup/liveness.js
             periodSeconds: 30
-            timeoutSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 5
       volumes:
         - name: uploads
@@ -77,4 +121,8 @@ spec:
         - name: config
           persistentVolumeClaim:
             claimName: postiz-config-pvc
+        - name: startup
+          configMap:
+            name: postiz-startup
+            defaultMode: 0555
       restartPolicy: Always

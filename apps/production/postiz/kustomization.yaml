@@ -18,6 +18,7 @@ resources:
   - postiz-temporal-es-pv.yaml
   - postiz-temporal-es-pvc.yaml
   - postiz-configmap.yaml
+  - postiz-startup-configmap.yaml
   - temporal-dynamicconfig-configmap.yaml
   - ./postiz-secret-externalsecret.yaml
   - postiz-postgres-deployment.yaml

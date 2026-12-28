@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postiz-startup
+  namespace: postiz
+  labels:
+    app: postiz
+data:
+  # Startup wrapper and health checks for deploy/postiz (mj-infra-flux#371).
+  #
+  # start-postiz.sh replaces the image CMD (sh -c "nginx && pnpm run pm2").
+  # It starts nginx, the backend and the frontend exactly as the image does,
+  # but holds the orchestrator (the Temporal workers) until this pod's own
+  # nginx answers on :5000 AND the public URL answers with less than 500.
+  # After a node reboot or a Recreate rollout the orchestrator otherwise
+  # registers its workers and runs overdue post workflows seconds before the
+  # pod is Ready and ingress routes to it, and media fetches through the
+  # public URL fail with 503 (non-retryable).
+  start-postiz.sh: |
+    #!/bin/bash
+    set -u
+    cd /app
+    date +%s > /tmp/postiz-started-at
+
+    nginx || exit 1
+
+    pm2 delete all || true
+    pnpm run prisma-db-push || exit 1
+    pnpm --filter ./apps/backend run pm2
+    pnpm --filter ./apps/frontend run pm2
+
+    (
+      until node /opt/postiz-startup/http-ready.js; do
+        echo "[start-postiz] waiting for local nginx and the public URL before starting the orchestrator"
+        sleep 2
+      done
+      echo "[start-postiz] HTTP ready; starting the orchestrator (Temporal workers)"
+      pnpm --filter ./apps/orchestrator run pm2
+    ) &
+
+    exec pm2 logs
+
+  # Exit 0 when local nginx on :5000 and the public URL both answer < 500.
+  http-ready.js: |
+    const base = (process.env.MAIN_URL || process.env.FRONTEND_URL || "").replace(/\/$/, "");
+    async function ok(url) {
+      try {
+        const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+        return r.status < 500;
+      } catch (e) {
+        return false;
+      }
+    }
+    (async () => {
+      const local = await ok("http://127.0.0.1:5000/");
+      const pub = base ? await ok(base + "/") : true;
+      if (!local || !pub) {
+        console.log("[http-ready] local=" + local + " public=" + pub + " (" + base + ")");
+      }
+      process.exit(local && pub ? 0 : 1);
+    })();
+
+  # Liveness probe. Fails (restarts the container) when:
+  #  - nginx on :5000 does not answer, or
+  #  - the orchestrator is not running more than GRACE seconds after start, or
+  #  - the orchestrator runs but Temporal task queue "main" has no workflow or
+  #    no activity poller seen in the last FRESH seconds.
+  # The frontend probe on / cannot see a dead worker: on 2026-12-27 the
+  # orchestrator logged "Failed to create worker connection, returning null"
+  # and stayed up with 0 pollers while the pod stayed Ready.
+  liveness.js: |
+    const fs = require("fs");
+    const GRACE = Number(process.env.POSTIZ_WORKER_GRACE_SECONDS || 600);
+    const FRESH = Number(process.env.POSTIZ_POLLER_FRESH_SECONDS || 300);
+
+    function orchestratorRunning() {
+      for (const p of fs.readdirSync("/proc")) {
+        if (!/^[0-9]+$/.test(p)) continue;
+        try {
+          const cmd = fs.readFileSync("/proc/" + p + "/cmdline", "utf8");
+          if (cmd.includes("dist/apps/orchestrator/src/main.js")) return true;
+        } catch (e) {}
+      }
+      return false;
+    }
+
+    function startedAgo() {
+      try {
+        return Date.now() / 1000 - Number(fs.readFileSync("/tmp/postiz-started-at", "utf8").trim());
+      } catch (e) {
+        return Infinity;
+      }
+    }
+
+    async function nginxUp() {
+      try {
+        const r = await fetch("http://127.0.0.1:5000/", { redirect: "manual", signal: AbortSignal.timeout(4000) });
+        return r.status < 500;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function seconds(ts) {
+      if (!ts) return 0;
+      if (typeof ts === "object" && ts.seconds !== undefined) return Number(ts.seconds);
+      const n = Date.parse(ts);
+      return Number.isNaN(n) ? 0 : n / 1000;
+    }
+
+    (async () => {
+      if (!(await nginxUp())) {
+        console.error("[liveness] nginx on :5000 is not answering");
+        process.exit(1);
+      }
+      if (!orchestratorRunning()) {
+        const age = startedAgo();
+        if (age > GRACE) {
+          console.error("[liveness] orchestrator not running " + Math.round(age) + "s after start");
+          process.exit(1);
+        }
+        process.exit(0);
+      }
+      const { Connection } = require("/app/node_modules/@temporalio/client");
+      let c;
+      try {
+        c = await Connection.connect({
+          address: process.env.TEMPORAL_ADDRESS || "temporal:7233",
+          connectTimeout: 4000,
+        });
+        const now = Date.now() / 1000;
+        const isFresh = (pollers) =>
+          (pollers || []).some((p) => now - seconds(p.lastAccessTime) < FRESH);
+        const counts = [];
+        // taskQueueType: 1 = workflow, 2 = activity (the default response
+        // lists workflow pollers only and carries no type field).
+        for (const t of [1, 2]) {
+          const r = await c.workflowService.describeTaskQueue({
+            namespace: process.env.TEMPORAL_NAMESPACE || "default",
+            taskQueue: { name: "main", kind: 1 },
+            taskQueueType: t,
+          });
+          counts.push(isFresh(r.pollers));
+        }
+        if (!counts[0] || !counts[1]) {
+          console.error("[liveness] Temporal task queue main has no fresh pollers (workflow=" + counts[0] + ", activity=" + counts[1] + ")");
+          process.exit(1);
+        }
+        process.exit(0);
+      } catch (e) {
+        // Temporal itself is unreachable: restarting Postiz cannot fix that,
+        // and the init container already waited for Temporal at startup.
+        // Do not restart-loop the frontend while Temporal is down.
+        console.error("[liveness] Temporal poller check skipped: " + e.message);
+        process.exit(0);
+      } finally {
+        if (c) await c.close().catch(() => {});
+      }
+    })();
