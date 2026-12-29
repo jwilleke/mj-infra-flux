@@ -61,19 +61,21 @@ Main seeded keys:
 
 ### Branding
 
-The tab icon and the 24px header logo both come from `ngdpbase.favicon-path` when that key is set in the custom config (otherwise ngdpbase uses the theme default, `/themes/default/assets/favicon.svg`). This site sets `"ngdpbase.favicon-path": "/favicon.svg"`.
+The tab icon and the 24px header logo both come from `ngdpbase.favicon-path` when that key is set in the custom config (otherwise ngdpbase uses the theme default, `/themes/default/assets/favicon.svg`). This site sets `"ngdpbase.favicon-path": "https://cdn.nerdsbythehour.com/icons-logos/grandpaoffuture.com/grandpaoffuture-favicon.svg"`, both in the seed config and, through `apply-branding`, in the existing live config. The CDN serves a copy of `branding/favicon.svg`, stored in the shared `icons-logos/grandpaoffuture.com/` folder. Using this URL clears ngdpbase's default-favicon warning on `/admin`.
 
 `branding/` holds the Grandpa of the Future artwork, made from `iycd/assets/grandpa-of-the-future-avatar.jpg` (the YouTube/X channel avatar):
 
 | File | Served at | Notes |
 |---|---|---|
-| `favicon.svg` | `/favicon.svg` | SVG wrapping the avatar, scaled to 256x256 |
+| `favicon.svg` | `/favicon.svg` | SVG wrapping the avatar, scaled to 256x256; local copy of the CDN icon for direct requests |
 | `favicon.ico` | `/favicon.ico` | 16, 32 and 48 px, for clients that ask for `/favicon.ico` directly |
 | `apple-touch-icon.png` | `/apple-touch-icon.png` | 180x180; ngdpbase emits no `apple-touch-icon` link, so this only answers direct requests |
 
 They are packed into the `grandpaoffuture-branding` ConfigMap by `configMapGenerator` and mounted read-only over the matching files in `/app/public`, which ngdpbase serves as static files. The generated name carries a content hash, so changing an asset rolls the pod.
 
-Because `seed-config` never rewrites an existing `app-custom-config.json`, the `apply-branding` init container adds `ngdpbase.favicon-path` to the live file when the key is absent, and leaves it and every other key alone otherwise.
+Because `seed-config` never rewrites an existing `app-custom-config.json`, the `apply-branding` init container sets `ngdpbase.favicon-path` in the live file to the CDN URL when the key is absent or still `/favicon.svg`. Any other value (for example a favicon chosen later in `/admin/configuration`) is left alone, as is every other key except `ngdpbase.front-page` (see below).
+
+When the SVG changes, update both `branding/favicon.svg` and the shared CDN file. The CDN marks this file as `immutable` and caches it for 30 days, so use a new CDN filename and update both configuration values if the changed icon must appear immediately.
 
 ### Front page
 
