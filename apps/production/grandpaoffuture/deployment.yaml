@@ -69,10 +69,11 @@ spec:
           # The seed-config init container above never touches an existing
           # app-custom-config.json, so on this already-running site the seeded
           # ngdpbase.favicon-path and ngdpbase.front-page would never arrive.
-          # This sets ONLY those two keys: ngdpbase.favicon-path only when it
-          # is absent, and ngdpbase.front-page only when it is absent or still
-          # the ngdpbase default "Welcome". Every other setting (including
-          # edits made in /admin/configuration) is kept, and a front page an
+          # This sets ONLY those two keys: ngdpbase.favicon-path to the shared
+          # CDN URL when it is absent or still /favicon.svg, and
+          # ngdpbase.front-page only when it is absent or still the ngdpbase
+          # default "Welcome". Every other setting (including edits made in
+          # /admin/configuration) is kept, and a favicon or front page an
           # admin chose later is left alone. The file is rewritten only when
           # something changed. ngdpbase reads the custom config at start, so
           # the keys are live on this same boot.
@@ -87,12 +88,12 @@ spec:
               const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
               const has = (k) => Object.prototype.hasOwnProperty.call(cfg, k);
               let changed = false;
-              if (has('ngdpbase.favicon-path')) {
-                console.log('ngdpbase.favicon-path already set to ' + JSON.stringify(cfg['ngdpbase.favicon-path']) + ' - leaving it alone');
-              } else {
-                cfg['ngdpbase.favicon-path'] = '/favicon.svg';
+              if (!has('ngdpbase.favicon-path') || cfg['ngdpbase.favicon-path'] === '/favicon.svg') {
+                cfg['ngdpbase.favicon-path'] = 'https://cdn.nerdsbythehour.com/icons-logos/grandpaoffuture.com/grandpaoffuture-favicon.svg';
                 changed = true;
-                console.log('added ngdpbase.favicon-path=/favicon.svg');
+                console.log('set ngdpbase.favicon-path=' + cfg['ngdpbase.favicon-path']);
+              } else {
+                console.log('ngdpbase.favicon-path already set to ' + JSON.stringify(cfg['ngdpbase.favicon-path']) + ' - leaving it alone');
               }
               if (!has('ngdpbase.front-page') || cfg['ngdpbase.front-page'] === 'Welcome') {
                 cfg['ngdpbase.front-page'] = 'Grandpa of the Future';
@@ -349,9 +350,10 @@ spec:
               subPath: grandpaoffuture-com.json
               readOnly: true
             # Grandpa of the Future branding, served by ngdpbase's static
-            # handler from /app/public. /favicon.svg is the tab icon and the
-            # header logo once ngdpbase.favicon-path is set; /favicon.ico and
-            # /apple-touch-icon.png answer clients that ask for them directly.
+            # handler from /app/public. The tab icon and header logo come from
+            # the shared CDN via ngdpbase.favicon-path; /favicon.svg,
+            # /favicon.ico and /apple-touch-icon.png answer clients that ask
+            # for them directly.
             - name: branding
               mountPath: /app/public/favicon.svg
               subPath: favicon.svg
