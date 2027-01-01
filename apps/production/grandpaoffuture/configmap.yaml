@@ -24,6 +24,7 @@ data:
       "ngdpbase.server.host": "0.0.0.0",
       "ngdpbase.server.port": 3000,
       "ngdpbase.application-name": "Grandpa of the Future",
+      "ngdpbase.rss.channel-title": "Grandpa of the Future — Limits Off",
       "ngdpbase.favicon-path": "https://cdn.nerdsbythehour.com/icons-logos/grandpaoffuture.com/grandpaoffuture-favicon.svg",
       "ngdpbase.front-page": "Grandpa of the Future",
       "ngdpbase.application.base-url": "https://grandpaoffuture.com",
