@@ -69,10 +69,11 @@ spec:
           # The seed-config init container above never touches an existing
           # app-custom-config.json, so on this already-running site the seeded
           # ngdpbase.favicon-path and ngdpbase.front-page would never arrive.
-          # This sets ONLY those two keys: ngdpbase.favicon-path to the shared
+          # This sets ONLY the following keys: ngdpbase.favicon-path to the shared
           # CDN URL when it is absent or still /favicon.svg, and
           # ngdpbase.front-page only when it is absent or still the ngdpbase
-          # default "Welcome". Every other setting (including edits made in
+          # default "Welcome". ngdpbase.rss.channel-title is set when absent or still
+          # "ngdpbase RSS Feed"; an RSS title an admin chose is kept. Every other setting (including edits made in
           # /admin/configuration) is kept, and a favicon or front page an
           # admin chose later is left alone. The file is rewritten only when
           # something changed. ngdpbase reads the custom config at start, so
@@ -101,6 +102,13 @@ spec:
                 console.log('set ngdpbase.front-page=Grandpa of the Future');
               } else {
                 console.log('ngdpbase.front-page already set to ' + JSON.stringify(cfg['ngdpbase.front-page']) + ' - leaving it alone');
+              }
+              if (!has('ngdpbase.rss.channel-title') || cfg['ngdpbase.rss.channel-title'] === 'ngdpbase RSS Feed') {
+                cfg['ngdpbase.rss.channel-title'] = 'Grandpa of the Future — Limits Off';
+                changed = true;
+                console.log('set ngdpbase.rss.channel-title');
+              } else {
+                console.log('ngdpbase.rss.channel-title already set - leaving it alone');
               }
               if (changed) {
                 // Rewrite in place so the file keeps its owner and mode.
