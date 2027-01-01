@@ -140,6 +140,8 @@ linted instead.
 
 ## Project Context for AI Agents
 
+Standing decisions: [docs/standing-decisions.md](docs/standing-decisions.md). Product and deployment decisions, each with its date.
+
 This file serves as the single source of truth for project context and state. All AI agents (Claude, Gemini, etc.) should read this file first when working on this project.
 
 ## Team Role & Cross-Project Scope
